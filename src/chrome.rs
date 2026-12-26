@@ -349,3 +349,19 @@ pub fn window_frame(ui: &Ui) {
         ctx.send_viewport_cmd(ViewportCommand::BeginResize(dir));
     }
 }
+
+/// Cửa sổ phụ thật của hệ thống (khung và title bar mặc định, vd. Breeze trên KDE) cho các
+/// hộp thoại như Giới thiệu, Phím tắt, Thuộc tính. Gọi mỗi khung hình khi hộp thoại đang mở;
+/// trả `false` khi người dùng đóng nó (nút X của khung, hoặc Esc).
+pub fn dialog_window(ctx: &egui::Context, id: &str, title: &str, size: [f32; 2], mut add: impl FnMut(&mut Ui)) -> bool {
+    let vid = egui::ViewportId::from_hash_of(("w11ui_dialog", id));
+    let builder = egui::ViewportBuilder::default()
+        .with_title(title)
+        .with_inner_size(size)
+        .with_min_inner_size([size[0].min(260.0), size[1].min(160.0)])
+        .with_decorations(true);
+    ctx.show_viewport_immediate(vid, builder, |ui, _class| {
+        egui::CentralPanel::default().show(ui, |ui| add(ui));
+        !ui.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape))
+    })
+}
