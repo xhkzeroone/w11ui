@@ -1,0 +1,460 @@
+//! Bộ icon vector tự vẽ — không phụ thuộc font emoji hay icon theme của hệ thống.
+//! Icon file kiểu Windows 11 (folder vàng, trang giấy gấp góc + nhãn màu theo loại)
+//! và icon nét (line icon) cho toolbar, sidebar, menu.
+
+use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, Ui};
+
+/// Loại tệp, dùng để chọn icon và màu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum FileKind {
+    Folder,
+    Image,
+    Video,
+    Audio,
+    Text,
+    Code,
+    Archive,
+    Pdf,
+    Document,
+    Executable,
+    Other,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(dead_code)]
+pub enum Icon {
+    Back,
+    Forward,
+    Up,
+    Refresh,
+    Plus,
+    Close,
+    Cut,
+    Copy,
+    Paste,
+    Rename,
+    Delete,
+    Sort,
+    ViewIcons,
+    ViewDetails,
+    More,
+    PreviewPane,
+    Home,
+    Desktop,
+    Documents,
+    Downloads,
+    Pictures,
+    Music,
+    Videos,
+    Pc,
+    Drive,
+    Trash,
+    Search,
+    Terminal,
+    NewFolder,
+    ChevronRight,
+    ChevronDown,
+    Open,
+    Info,
+    Eye,
+    Minimize,
+    Maximize,
+    Restore,
+}
+
+/// Ánh xạ toạ độ chuẩn hoá [0,1]² vào rect.
+struct M(Rect);
+impl M {
+    fn p(&self, x: f32, y: f32) -> Pos2 {
+        pos2(self.0.min.x + x * self.0.width(), self.0.min.y + y * self.0.height())
+    }
+    fn r(&self, x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
+        Rect::from_min_max(self.p(x0, y0), self.p(x1, y1))
+    }
+    fn s(&self, v: f32) -> f32 {
+        v * self.0.width().min(self.0.height())
+    }
+}
+
+fn poly(p: &Painter, pts: Vec<Pos2>, fill: Color32, stroke: Stroke) {
+    p.add(Shape::convex_polygon(pts, fill, stroke));
+}
+
+fn line(p: &Painter, pts: Vec<Pos2>, s: Stroke) {
+    p.add(Shape::line(pts, s));
+}
+
+fn arc(m: &M, cx: f32, cy: f32, r: f32, a0: f32, a1: f32) -> Vec<Pos2> {
+    let n = 24;
+    (0..=n)
+        .map(|i| {
+            let a = a0 + (a1 - a0) * i as f32 / n as f32;
+            m.p(cx + r * a.cos(), cy + r * a.sin())
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Icon nét cho giao diện
+
+pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
+    let m = M(rect);
+    let w = (rect.width() / 12.0).clamp(1.2, 2.2);
+    let s = Stroke::new(w, color);
+    match icon {
+        Icon::Back | Icon::Forward => {
+            let (a, b) = if icon == Icon::Back { (0.85, 0.15) } else { (0.15, 0.85) };
+            let h = if icon == Icon::Back { 0.45 } else { 0.55 };
+            line(p, vec![m.p(a, 0.5), m.p(b, 0.5)], s);
+            line(p, vec![m.p(h, 0.2), m.p(b, 0.5), m.p(h, 0.8)], s);
+        }
+        Icon::Up => {
+            line(p, vec![m.p(0.5, 0.85), m.p(0.5, 0.15)], s);
+            line(p, vec![m.p(0.2, 0.45), m.p(0.5, 0.15), m.p(0.8, 0.45)], s);
+        }
+        Icon::Refresh => {
+            line(p, arc(&m, 0.5, 0.5, 0.36, -1.2, 4.2), s);
+            let tip = m.p(0.5 + 0.36 * (-1.2f32).cos(), 0.5 + 0.36 * (-1.2f32).sin());
+            line(p, vec![tip + vec2(-m.s(0.22), -m.s(0.05)), tip, tip + vec2(-m.s(0.02), m.s(0.22))], s);
+        }
+        Icon::Plus => {
+            line(p, vec![m.p(0.5, 0.15), m.p(0.5, 0.85)], s);
+            line(p, vec![m.p(0.15, 0.5), m.p(0.85, 0.5)], s);
+        }
+        Icon::Close => {
+            line(p, vec![m.p(0.22, 0.22), m.p(0.78, 0.78)], s);
+            line(p, vec![m.p(0.78, 0.22), m.p(0.22, 0.78)], s);
+        }
+        Icon::Cut => {
+            p.circle_stroke(m.p(0.3, 0.75), m.s(0.14), s);
+            p.circle_stroke(m.p(0.7, 0.75), m.s(0.14), s);
+            line(p, vec![m.p(0.38, 0.64), m.p(0.75, 0.1)], s);
+            line(p, vec![m.p(0.62, 0.64), m.p(0.25, 0.1)], s);
+        }
+        Icon::Copy => {
+            p.rect_stroke(m.r(0.32, 0.1, 0.88, 0.7), m.s(0.08), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.12, 0.32), m.p(0.12, 0.9), m.p(0.66, 0.9)], s);
+        }
+        Icon::Paste => {
+            p.rect_stroke(m.r(0.15, 0.15, 0.85, 0.92), m.s(0.08), s, egui::StrokeKind::Middle);
+            p.rect_filled(m.r(0.35, 0.06, 0.65, 0.24), m.s(0.05), color);
+            line(p, vec![m.p(0.32, 0.5), m.p(0.68, 0.5)], s);
+            line(p, vec![m.p(0.32, 0.7), m.p(0.6, 0.7)], s);
+        }
+        Icon::Rename => {
+            p.rect_stroke(m.r(0.06, 0.3, 0.7, 0.7), m.s(0.06), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.84, 0.12), m.p(0.84, 0.88)], s);
+            line(p, vec![m.p(0.74, 0.12), m.p(0.94, 0.12)], s);
+            line(p, vec![m.p(0.74, 0.88), m.p(0.94, 0.88)], s);
+        }
+        Icon::Delete | Icon::Trash => {
+            line(p, vec![m.p(0.12, 0.22), m.p(0.88, 0.22)], s);
+            line(p, vec![m.p(0.38, 0.22), m.p(0.4, 0.1), m.p(0.6, 0.1), m.p(0.62, 0.22)], s);
+            line(p, vec![m.p(0.2, 0.22), m.p(0.27, 0.92), m.p(0.73, 0.92), m.p(0.8, 0.22)], s);
+            line(p, vec![m.p(0.42, 0.4), m.p(0.43, 0.75)], s);
+            line(p, vec![m.p(0.58, 0.4), m.p(0.57, 0.75)], s);
+        }
+        Icon::Sort => {
+            line(p, vec![m.p(0.3, 0.85), m.p(0.3, 0.15)], s);
+            line(p, vec![m.p(0.12, 0.33), m.p(0.3, 0.15), m.p(0.48, 0.33)], s);
+            line(p, vec![m.p(0.7, 0.15), m.p(0.7, 0.85)], s);
+            line(p, vec![m.p(0.52, 0.67), m.p(0.7, 0.85), m.p(0.88, 0.67)], s);
+        }
+        Icon::ViewIcons => {
+            for (x, y) in [(0.1, 0.1), (0.55, 0.1), (0.1, 0.55), (0.55, 0.55)] {
+                p.rect_stroke(m.r(x, y, x + 0.35, y + 0.35), m.s(0.06), s, egui::StrokeKind::Middle);
+            }
+        }
+        Icon::ViewDetails => {
+            for y in [0.2, 0.5, 0.8] {
+                p.circle_filled(m.p(0.14, y), m.s(0.07), color);
+                line(p, vec![m.p(0.32, y), m.p(0.9, y)], s);
+            }
+        }
+        Icon::More => {
+            for x in [0.2, 0.5, 0.8] {
+                p.circle_filled(m.p(x, 0.5), m.s(0.08), color);
+            }
+        }
+        Icon::PreviewPane => {
+            p.rect_stroke(m.r(0.08, 0.15, 0.92, 0.85), m.s(0.08), s, egui::StrokeKind::Middle);
+            p.rect_filled(m.r(0.6, 0.15, 0.92, 0.85), m.s(0.06), color.gamma_multiply(0.6));
+        }
+        Icon::Home => {
+            line(p, vec![m.p(0.08, 0.5), m.p(0.5, 0.12), m.p(0.92, 0.5)], s);
+            line(p, vec![m.p(0.2, 0.4), m.p(0.2, 0.9), m.p(0.8, 0.9), m.p(0.8, 0.4)], s);
+            p.rect_stroke(m.r(0.42, 0.62, 0.58, 0.9), 0.0, s, egui::StrokeKind::Middle);
+        }
+        Icon::Desktop | Icon::Pc => {
+            p.rect_stroke(m.r(0.06, 0.12, 0.94, 0.7), m.s(0.06), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.5, 0.7), m.p(0.5, 0.86)], s);
+            line(p, vec![m.p(0.3, 0.88), m.p(0.7, 0.88)], s);
+            if icon == Icon::Desktop {
+                p.rect_filled(m.r(0.06, 0.12, 0.94, 0.7).shrink(m.s(0.08)), 0.0, Color32::from_rgb(0x3A, 0x8D, 0xDE).gamma_multiply(0.7));
+            }
+        }
+        Icon::Documents | Icon::Open => {
+            line(p, vec![m.p(0.62, 0.06), m.p(0.2, 0.06), m.p(0.2, 0.94), m.p(0.8, 0.94), m.p(0.8, 0.24), m.p(0.62, 0.06), m.p(0.62, 0.24), m.p(0.8, 0.24)], s);
+            for y in [0.45, 0.6, 0.75] {
+                line(p, vec![m.p(0.33, y), m.p(0.67, y)], Stroke::new(w * 0.8, color));
+            }
+        }
+        Icon::Downloads => {
+            line(p, vec![m.p(0.5, 0.08), m.p(0.5, 0.66)], s);
+            line(p, vec![m.p(0.26, 0.42), m.p(0.5, 0.66), m.p(0.74, 0.42)], s);
+            line(p, vec![m.p(0.12, 0.88), m.p(0.88, 0.88)], s);
+        }
+        Icon::Pictures => {
+            p.rect_stroke(m.r(0.06, 0.15, 0.94, 0.85), m.s(0.08), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.14, 0.78), m.p(0.4, 0.45), m.p(0.58, 0.65), m.p(0.7, 0.52), m.p(0.86, 0.75)], s);
+            p.circle_filled(m.p(0.7, 0.32), m.s(0.07), color);
+        }
+        Icon::Music => {
+            p.circle_filled(m.p(0.28, 0.78), m.s(0.13), color);
+            p.circle_filled(m.p(0.72, 0.68), m.s(0.13), color);
+            line(p, vec![m.p(0.39, 0.78), m.p(0.39, 0.2), m.p(0.83, 0.1), m.p(0.83, 0.68)], s);
+        }
+        Icon::Videos => {
+            p.rect_stroke(m.r(0.06, 0.2, 0.7, 0.8), m.s(0.08), s, egui::StrokeKind::Middle);
+            poly(p, vec![m.p(0.72, 0.42), m.p(0.94, 0.26), m.p(0.94, 0.74), m.p(0.72, 0.58)], Color32::TRANSPARENT, s);
+        }
+        Icon::Drive => {
+            p.rect_stroke(m.r(0.06, 0.28, 0.94, 0.72), m.s(0.1), s, egui::StrokeKind::Middle);
+            p.circle_filled(m.p(0.78, 0.5), m.s(0.06), color);
+            line(p, vec![m.p(0.18, 0.5), m.p(0.5, 0.5)], s);
+        }
+        Icon::Search => {
+            p.circle_stroke(m.p(0.42, 0.42), m.s(0.28), s);
+            line(p, vec![m.p(0.62, 0.62), m.p(0.9, 0.9)], s);
+        }
+        Icon::Terminal => {
+            p.rect_stroke(m.r(0.06, 0.14, 0.94, 0.86), m.s(0.08), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.22, 0.36), m.p(0.4, 0.5), m.p(0.22, 0.64)], s);
+            line(p, vec![m.p(0.48, 0.66), m.p(0.74, 0.66)], s);
+        }
+        Icon::NewFolder => {
+            line(p, vec![m.p(0.6, 0.85), m.p(0.08, 0.85), m.p(0.08, 0.15), m.p(0.38, 0.15), m.p(0.46, 0.27), m.p(0.92, 0.27), m.p(0.92, 0.5)], s);
+            line(p, vec![m.p(0.8, 0.6), m.p(0.8, 0.98)], s);
+            line(p, vec![m.p(0.61, 0.79), m.p(0.99, 0.79)], s);
+        }
+        Icon::ChevronRight => line(p, vec![m.p(0.36, 0.2), m.p(0.66, 0.5), m.p(0.36, 0.8)], s),
+        Icon::ChevronDown => line(p, vec![m.p(0.2, 0.36), m.p(0.5, 0.66), m.p(0.8, 0.36)], s),
+        Icon::Info => {
+            p.circle_stroke(m.p(0.5, 0.5), m.s(0.42), s);
+            p.circle_filled(m.p(0.5, 0.3), m.s(0.06), color);
+            line(p, vec![m.p(0.5, 0.45), m.p(0.5, 0.75)], s);
+        }
+        Icon::Minimize => line(p, vec![m.p(0.15, 0.5), m.p(0.85, 0.5)], Stroke::new(1.0, color)),
+        Icon::Maximize => {
+            p.rect_stroke(m.r(0.15, 0.15, 0.85, 0.85), m.s(0.1), Stroke::new(1.0, color), egui::StrokeKind::Middle);
+        }
+        Icon::Restore => {
+            let s1 = Stroke::new(1.0, color);
+            p.rect_stroke(m.r(0.12, 0.3, 0.7, 0.88), m.s(0.08), s1, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.3, 0.3), m.p(0.3, 0.12), m.p(0.88, 0.12), m.p(0.88, 0.7), m.p(0.7, 0.7)], s1);
+        }
+        Icon::Eye => {
+            line(p, arc(&m, 0.5, 1.05, 0.7, -2.3, -0.84), s);
+            line(p, arc(&m, 0.5, -0.05, 0.7, 0.84, 2.3), s);
+            p.circle_filled(m.p(0.5, 0.5), m.s(0.15), color);
+        }
+    }
+}
+
+/// Màu riêng cho icon sidebar (giống Win11: mỗi thư mục đặc biệt một màu).
+pub fn accent_of(icon: Icon) -> Option<Color32> {
+    Some(match icon {
+        Icon::Home => Color32::from_rgb(0xE8, 0xA3, 0x3D),
+        Icon::Desktop => Color32::from_rgb(0x3A, 0x8D, 0xDE),
+        Icon::Documents => Color32::from_rgb(0x5B, 0x8F, 0xD6),
+        Icon::Downloads => Color32::from_rgb(0x2E, 0xA0, 0x6B),
+        Icon::Pictures => Color32::from_rgb(0x3B, 0x9C, 0xD9),
+        Icon::Music => Color32::from_rgb(0xE0, 0x6C, 0x4C),
+        Icon::Videos => Color32::from_rgb(0x8B, 0x5C, 0xD6),
+        Icon::Pc | Icon::Drive => Color32::from_rgb(0x6E, 0x86, 0x9C),
+        Icon::Trash => Color32::from_rgb(0x8A, 0x8A, 0x8A),
+        _ => return None,
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Icon file kiểu Windows 11
+
+const FOLDER_BACK: Color32 = Color32::from_rgb(0xE0, 0xA8, 0x2E);
+const FOLDER_FRONT: Color32 = Color32::from_rgb(0xFF, 0xCA, 0x4A);
+
+pub fn paint_folder(p: &Painter, rect: Rect) {
+    let rect = fit_square(rect);
+    let m = M(rect);
+    let r = m.s(0.06);
+    poly(p, vec![m.p(0.06, 0.2), m.p(0.38, 0.2), m.p(0.46, 0.29), m.p(0.94, 0.29), m.p(0.94, 0.84), m.p(0.06, 0.84)], FOLDER_BACK, Stroke::NONE);
+    p.rect_filled(m.r(0.06, 0.2, 0.38, 0.34), CornerRadius::same(r as u8), FOLDER_BACK);
+    p.rect_filled(m.r(0.06, 0.36, 0.94, 0.86), CornerRadius::same(r as u8), FOLDER_FRONT);
+    // vệt sáng mép trên
+    p.line_segment([m.p(0.08, 0.375), m.p(0.92, 0.375)], Stroke::new(m.s(0.02).max(0.6), Color32::from_rgb(0xFF, 0xE0, 0x8A)));
+}
+
+fn fit_square(rect: Rect) -> Rect {
+    let s = rect.width().min(rect.height());
+    Rect::from_center_size(rect.center(), vec2(s, s))
+}
+
+pub fn kind_color(kind: FileKind, ext: &str) -> Color32 {
+    match kind {
+        FileKind::Image => Color32::from_rgb(0x2E, 0xA0, 0x6B),
+        FileKind::Video => Color32::from_rgb(0x8B, 0x5C, 0xD6),
+        FileKind::Audio => Color32::from_rgb(0xE0, 0x6C, 0x4C),
+        FileKind::Text => Color32::from_rgb(0x6E, 0x7B, 0x8B),
+        FileKind::Code => Color32::from_rgb(0x1E, 0x7F, 0xD6),
+        FileKind::Archive => Color32::from_rgb(0xB0, 0x7A, 0x3C),
+        FileKind::Pdf => Color32::from_rgb(0xD6, 0x3B, 0x3B),
+        FileKind::Document => match ext {
+            "xls" | "xlsx" | "ods" | "csv" => Color32::from_rgb(0x1D, 0x8F, 0x4E),
+            "ppt" | "pptx" | "odp" => Color32::from_rgb(0xD2, 0x5B, 0x2A),
+            _ => Color32::from_rgb(0x2B, 0x5D, 0xC2),
+        },
+        FileKind::Executable => Color32::from_rgb(0x30, 0x8C, 0x99),
+        FileKind::Folder => FOLDER_FRONT,
+        FileKind::Other => Color32::from_rgb(0x8A, 0x94, 0xA0),
+    }
+}
+
+/// Vẽ icon cho một mục (thư mục hoặc file) trong rect.
+pub fn paint_file(p: &Painter, rect: Rect, kind: FileKind, ext: &str, dark: bool) {
+    if kind == FileKind::Folder {
+        return paint_folder(p, rect);
+    }
+    let rect = fit_square(rect);
+    let m = M(rect);
+    let paper = if dark { Color32::from_rgb(0xF2, 0xF2, 0xF2) } else { Color32::WHITE };
+    let edge = Color32::from_rgb(0xA8, 0xB0, 0xBA);
+    let fold = Color32::from_rgb(0xD5, 0xDA, 0xE0);
+    let sw = m.s(0.025).max(0.8);
+    poly(p, vec![m.p(0.18, 0.04), m.p(0.62, 0.04), m.p(0.84, 0.26), m.p(0.84, 0.96), m.p(0.18, 0.96)], paper, Stroke::new(sw, edge));
+    poly(p, vec![m.p(0.62, 0.04), m.p(0.84, 0.26), m.p(0.62, 0.26)], fold, Stroke::new(sw, edge));
+
+    let c = kind_color(kind, ext);
+    let big = rect.width() >= 30.0;
+    match kind {
+        FileKind::Image => {
+            p.circle_filled(m.p(0.62, 0.42), m.s(0.07), Color32::from_rgb(0xF5, 0xB7, 0x2E));
+            poly(p, vec![m.p(0.24, 0.86), m.p(0.42, 0.52), m.p(0.6, 0.86)], c, Stroke::NONE);
+            poly(p, vec![m.p(0.48, 0.86), m.p(0.62, 0.62), m.p(0.78, 0.86)], c.gamma_multiply(0.75), Stroke::NONE);
+        }
+        FileKind::Video => {
+            p.rect_filled(m.r(0.26, 0.42, 0.76, 0.82), m.s(0.06), c);
+            poly(p, vec![m.p(0.44, 0.52), m.p(0.62, 0.62), m.p(0.44, 0.72)], Color32::WHITE, Stroke::NONE);
+        }
+        FileKind::Audio => {
+            let s = Stroke::new(m.s(0.05).max(1.0), c);
+            p.circle_filled(m.p(0.38, 0.78), m.s(0.07), c);
+            p.circle_filled(m.p(0.64, 0.72), m.s(0.07), c);
+            line(p, vec![m.p(0.44, 0.78), m.p(0.44, 0.44), m.p(0.70, 0.38), m.p(0.70, 0.72)], s);
+        }
+        FileKind::Archive => {
+            for i in 0..6 {
+                let y = 0.1 + i as f32 * 0.1;
+                let x = if i % 2 == 0 { 0.44 } else { 0.5 };
+                p.rect_filled(m.r(x, y, x + 0.06, y + 0.06), 0.0, c);
+            }
+            p.rect_filled(m.r(0.42, 0.7, 0.58, 0.86), m.s(0.03), c);
+        }
+        FileKind::Text => {
+            let s = Stroke::new(m.s(0.035).max(0.8), c);
+            for (i, y) in [0.42, 0.54, 0.66, 0.78].iter().enumerate() {
+                let x1 = if i == 3 { 0.56 } else { 0.72 };
+                p.line_segment([m.p(0.3, *y), m.p(x1, *y)], s);
+            }
+        }
+        FileKind::Code if !big => {
+            let s = Stroke::new(m.s(0.05).max(1.0), c);
+            line(p, vec![m.p(0.4, 0.48), m.p(0.28, 0.62), m.p(0.4, 0.76)], s);
+            line(p, vec![m.p(0.6, 0.48), m.p(0.72, 0.62), m.p(0.6, 0.76)], s);
+        }
+        _ => {}
+    }
+    // Nhãn đuôi file (badge) cho icon lớn, hoặc dải màu cho icon nhỏ
+    let badge_kinds = matches!(kind, FileKind::Pdf | FileKind::Document | FileKind::Code | FileKind::Executable | FileKind::Other);
+    if badge_kinds {
+        let label = if ext.is_empty() {
+            if kind == FileKind::Executable { "APP".to_string() } else { String::new() }
+        } else {
+            ext.chars().take(4).collect::<String>().to_uppercase()
+        };
+        if big && !label.is_empty() {
+            let r = m.r(0.08, 0.56, 0.74, 0.82);
+            p.rect_filled(r, m.s(0.05), c);
+            let fs = (r.height() * 0.62).min(r.width() / (label.chars().count() as f32 * 0.62));
+            p.text(r.center(), Align2::CENTER_CENTER, label, FontId::proportional(fs), Color32::WHITE);
+        } else if kind != FileKind::Code {
+            p.rect_filled(m.r(0.18, 0.62, 0.84, 0.8), 0.0, c);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Widget tiện dụng
+
+/// Nút chỉ có icon (toolbar). `active` = đang bật (toggle).
+pub fn button(ui: &mut Ui, icon: Icon, tip: &str, active: bool) -> Response {
+    let size = vec2(32.0, 30.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    if ui.is_rect_visible(rect) {
+        let v = ui.style().interact_selectable(&resp, active);
+        if resp.hovered() || active || resp.is_pointer_button_down_on() {
+            ui.painter().rect_filled(rect, 5.0, v.weak_bg_fill);
+        }
+        let col = if ui.is_enabled() { ui.visuals().text_color() } else { ui.visuals().weak_text_color().gamma_multiply(0.6) };
+        paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), icon, col);
+    }
+    resp.on_hover_text(tip)
+}
+
+/// Nút icon + chữ (thanh lệnh kiểu Win11), có thể kèm mũi tên thả xuống.
+pub fn text_button(ui: &mut Ui, icon: Icon, text: &str, dropdown: bool) -> Response {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let galley = ui.painter().layout_no_wrap(text.to_string(), font, ui.visuals().text_color());
+    let w = 8.0 + 16.0 + 6.0 + galley.size().x + if dropdown { 16.0 } else { 0.0 } + 8.0;
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click());
+    if ui.is_rect_visible(rect) {
+        let v = ui.style().interact(&resp);
+        if resp.hovered() || resp.is_pointer_button_down_on() {
+            ui.painter().rect_filled(rect, 5.0, v.weak_bg_fill);
+        }
+        let col = if ui.is_enabled() { ui.visuals().text_color() } else { ui.visuals().weak_text_color().gamma_multiply(0.6) };
+        let ir = Rect::from_center_size(pos2(rect.min.x + 16.0, rect.center().y), vec2(16.0, 16.0));
+        paint(ui.painter(), ir, icon, col);
+        ui.painter().galley(pos2(ir.max.x + 6.0, rect.center().y - galley.size().y / 2.0), galley, col);
+        if dropdown {
+            let cr = Rect::from_center_size(pos2(rect.max.x - 14.0, rect.center().y), vec2(9.0, 9.0));
+            paint(ui.painter(), cr, Icon::ChevronDown, col);
+        }
+    }
+    resp
+}
+
+/// Dòng trong sidebar: icon màu + nhãn, toàn chiều rộng.
+pub fn side_row(ui: &mut Ui, icon: Icon, text: &str, selected: bool, indent: f32) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
+    if ui.is_rect_visible(rect) {
+        let v = ui.style().interact_selectable(&resp, selected);
+        if selected || resp.hovered() {
+            ui.painter().rect_filled(rect, 5.0, v.weak_bg_fill);
+        }
+        if selected {
+            let bar = Rect::from_min_size(pos2(rect.min.x + 1.0, rect.center().y - 8.0), vec2(3.0, 16.0));
+            ui.painter().rect_filled(bar, 2.0, ui.visuals().selection.stroke.color);
+        }
+        let col = accent_of(icon).unwrap_or(ui.visuals().text_color());
+        let ir = Rect::from_center_size(pos2(rect.min.x + 18.0 + indent, rect.center().y), vec2(16.0, 16.0));
+        paint(ui.painter(), ir, icon, col);
+        ui.painter().text(
+            pos2(ir.max.x + 10.0, rect.center().y),
+            Align2::LEFT_CENTER,
+            text,
+            egui::TextStyle::Body.resolve(ui.style()),
+            ui.visuals().text_color(),
+        );
+    }
+    resp
+}

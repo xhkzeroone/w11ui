@@ -1,0 +1,7 @@
+w11ui:
+  minimize: Minimize
+  maximize: Maximize
+  restore: Restore Down
+  close: Close
+  new_tab: New tab
+  close_tab: Close tab
