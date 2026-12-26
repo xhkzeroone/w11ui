@@ -11,6 +11,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 const RASTER: &[&str] = &["png", "jpg", "jpeg", "jfif", "webp", "bmp", "ico", "tif", "tiff"];
+/// Video: thumbnail là một khung hình (ffmpegthumbnailer, không có thì ffmpeg), tối đa 512 px.
+const VIDEO: &[&str] = &["mp4", "mkv", "webm", "avi", "mov", "wmv", "flv", "m4v", "mpg", "mpeg", "ts", "3gp", "ogv"];
+const VIDEO_MAX: u32 = 512;
 const MAX_SIDE: u32 = 4096;
 
 type Slot = Option<Result<Arc<ColorImage>, String>>;
@@ -33,11 +36,17 @@ pub fn install(ctx: &Context) {
 fn raster_path(uri: &str) -> Option<&str> {
     let path = uri.strip_prefix("file://")?;
     let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-    RASTER.contains(&ext.as_str()).then_some(path)
+    (RASTER.contains(&ext.as_str()) || VIDEO.contains(&ext.as_str())).then_some(path)
 }
 
-fn side_for(ctx: &Context, hint: SizeHint) -> u32 {
-    bucket(hint, 1.0).min(ctx.input(|i| i.max_texture_side) as u32)
+fn is_video(path: &str) -> bool {
+    let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    VIDEO.contains(&ext.as_str())
+}
+
+fn side_for(ctx: &Context, hint: SizeHint, path: &str) -> u32 {
+    let s = bucket(hint, 1.0).min(ctx.input(|i| i.max_texture_side) as u32);
+    if is_video(path) { s.min(VIDEO_MAX) } else { s }
 }
 
 fn bucket(hint: SizeHint, ppp: f32) -> u32 {
@@ -56,22 +65,198 @@ fn bucket(hint: SizeHint, ppp: f32) -> u32 {
 }
 
 fn decode(path: &str, side: u32) -> Result<Arc<ColorImage>, String> {
-    let img = image::ImageReader::open(path)
-        .map_err(|e| e.to_string())?
-        .with_guessed_format()
-        .map_err(|e| e.to_string())?
-        .decode()
-        .map_err(|e| e.to_string())?;
+    // Thumbnail nhỏ: dùng cache thumbnail chung của freedesktop (Dolphin, Gwenview… cũng dùng)
+    let thumb_dir = thumb_dir(side);
+    if let Some(dir) = &thumb_dir {
+        if let Some(img) = read_thumb(dir, path) {
+            return Ok(img);
+        }
+    }
+    let img = if is_video(path) {
+        video_frame(path, side)?
+    } else {
+        image::ImageReader::open(path)
+            .map_err(|e| e.to_string())?
+            .with_guessed_format()
+            .map_err(|e| e.to_string())?
+            .decode()
+            .map_err(|e| e.to_string())?
+    };
     let source = Vec2::new(img.width() as f32, img.height() as f32);
     let img = if img.width() > side || img.height() > side {
-        img.resize(side, side, image::imageops::FilterType::CatmullRom)
+        // `thumbnail` (lấy trung bình theo vùng) nhanh hơn nhiều bộ lọc CatmullRom, đủ đẹp khi thu nhỏ
+        img.thumbnail(side, side)
     } else {
         img
     };
     let rgba = img.to_rgba8();
+    if let Some(dir) = &thumb_dir {
+        write_thumb(dir, path, &rgba, source);
+    }
     let size = [rgba.width() as usize, rgba.height() as usize];
     // source_size = cỡ gốc, để egui bố trí ảnh theo cỡ thật dù texture đã thu nhỏ
     Ok(Arc::new(ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()).with_source_size(source)))
+}
+
+/// Một khung hình của video (ở ~10% thời lượng, bỏ qua màn đen đầu), cạnh dài `side` px.
+fn video_frame(path: &str, side: u32) -> Result<image::DynamicImage, String> {
+    use std::process::{Command, Stdio};
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let tmp = std::env::temp_dir().join(format!("w11ui-vthumb-{}-{}.png", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    let run = |c: &mut Command| c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+    let ok = run(Command::new("ffmpegthumbnailer").arg("-i").arg(path).arg("-o").arg(&tmp).args(["-s", &side.to_string(), "-t", "10%", "-c", "png"]))
+        || run(Command::new("ffmpeg").args(["-nostdin", "-loglevel", "error", "-y", "-ss", "3", "-i"]).arg(path).args([
+            "-frames:v",
+            "1",
+            "-vf",
+            &format!("scale='min({side},iw)':-2"),
+        ]).arg(&tmp))
+        || run(Command::new("ffmpeg").args(["-nostdin", "-loglevel", "error", "-y", "-i"]).arg(path).args(["-frames:v", "1", "-vf", &format!("scale='min({side},iw)':-2")]).arg(&tmp));
+    let r = if ok { image::open(&tmp).map_err(|e| e.to_string()) } else { Err("no video thumbnailer (ffmpegthumbnailer / ffmpeg)".into()) };
+    let _ = std::fs::remove_file(&tmp);
+    r
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cache thumbnail freedesktop: ~/.cache/thumbnails/{large,x-large}/<md5(uri)>.png
+
+/// Thư mục cache cho bậc cỡ này (chỉ bậc 256 = large, 512 = x-large).
+fn thumb_dir(side: u32) -> Option<std::path::PathBuf> {
+    let sub = match side {
+        256 => "large",
+        512 => "x-large",
+        _ => return None,
+    };
+    let base = match std::env::var_os("XDG_CACHE_HOME") {
+        Some(d) if !d.is_empty() => std::path::PathBuf::from(d),
+        _ => crate::xdg::home().join(".cache"),
+    };
+    Some(base.join("thumbnails").join(sub))
+}
+
+fn file_uri(path: &str) -> String {
+    let mut s = String::from("file://");
+    for b in path.bytes() {
+        if b.is_ascii_alphanumeric() || b"/-_.~!$&'()*+,;=:@".contains(&b) {
+            s.push(b as char);
+        } else {
+            s.push_str(&format!("%{b:02X}"));
+        }
+    }
+    s
+}
+
+fn mtime_secs(path: &str) -> Option<u64> {
+    std::fs::metadata(path).ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs())
+}
+
+fn read_thumb(dir: &std::path::Path, path: &str) -> Option<Arc<ColorImage>> {
+    let uri = file_uri(path);
+    let f = std::fs::File::open(dir.join(format!("{:x}.png", md5::compute(uri.as_bytes())))).ok()?;
+    let mut dec = png::Decoder::new(std::io::BufReader::new(f));
+    dec.set_transformations(png::Transformations::EXPAND | png::Transformations::ALPHA);
+    let mut reader = dec.read_info().ok()?;
+    let mut buf = vec![0; reader.output_buffer_size()?];
+    let frame = reader.next_frame(&mut buf).ok()?;
+    let info = reader.info();
+    let text = |k: &str| info.uncompressed_latin1_text.iter().find(|t| t.keyword == k).map(|t| t.text.clone());
+    // thumbnail cũ (file đã sửa) hoặc của file khác: bỏ qua
+    if text("Thumb::URI").as_deref() != Some(uri.as_str()) || text("Thumb::MTime").and_then(|m| m.parse().ok()) != mtime_secs(path) {
+        return None;
+    }
+    let (w, h) = (frame.width as usize, frame.height as usize);
+    let rgba: Vec<u8> = match frame.color_type {
+        png::ColorType::Rgba => buf[..w * h * 4].to_vec(),
+        png::ColorType::GrayscaleAlpha => buf[..w * h * 2].chunks(2).flat_map(|p| [p[0], p[0], p[0], p[1]]).collect(),
+        _ => return None,
+    };
+    let num = |k: &str| text(k).and_then(|v| v.parse::<f32>().ok());
+    let source = match (num("Thumb::Image::Width"), num("Thumb::Image::Height")) {
+        (Some(sw), Some(sh)) => Vec2::new(sw, sh),
+        _ => Vec2::new(w as f32, h as f32),
+    };
+    Some(Arc::new(ColorImage::from_rgba_unmultiplied([w, h], &rgba).with_source_size(source)))
+}
+
+fn write_thumb(dir: &std::path::Path, path: &str, img: &image::RgbaImage, source: Vec2) {
+    if std::path::Path::new(path).starts_with(dir.parent().unwrap_or(dir)) {
+        return;
+    }
+    let Some(mtime) = mtime_secs(path) else { return };
+    let uri = file_uri(path);
+    let name = format!("{:x}.png", md5::compute(uri.as_bytes()));
+    let _ = std::fs::create_dir_all(dir);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+    }
+    let tmp = dir.join(format!(".{name}.{}", std::process::id()));
+    let ok = (|| -> Option<()> {
+        let f = std::fs::File::create(&tmp).ok()?;
+        let mut enc = png::Encoder::new(std::io::BufWriter::new(f), img.width(), img.height());
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.add_text_chunk("Thumb::URI".into(), uri.clone()).ok()?;
+        enc.add_text_chunk("Thumb::MTime".into(), mtime.to_string()).ok()?;
+        enc.add_text_chunk("Thumb::Image::Width".into(), (source.x as u32).to_string()).ok()?;
+        enc.add_text_chunk("Thumb::Image::Height".into(), (source.y as u32).to_string()).ok()?;
+        enc.add_text_chunk("Software".into(), "w11ui".into()).ok()?;
+        let mut w = enc.write_header().ok()?;
+        w.write_image_data(img.as_raw()).ok()?;
+        w.finish().ok()
+    })();
+    if ok.is_some() {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
+        }
+        let _ = std::fs::rename(&tmp, dir.join(name));
+    } else {
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Nhóm luồng giải mã: số luồng có hạn; ảnh yêu cầu sau cùng (đang hiện trên màn hình) làm trước.
+
+type Job = Box<dyn FnOnce() + Send>;
+
+struct Pool {
+    jobs: Mutex<Vec<Job>>,
+    cv: std::sync::Condvar,
+}
+
+fn pool() -> &'static Pool {
+    static POOL: std::sync::OnceLock<&'static Pool> = std::sync::OnceLock::new();
+    POOL.get_or_init(|| {
+        let p: &'static Pool = Box::leak(Box::new(Pool { jobs: Mutex::new(vec![]), cv: std::sync::Condvar::new() }));
+        let n = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(2, 8);
+        for i in 0..n {
+            let _ = std::thread::Builder::new().name(format!("w11ui-img-{i}")).spawn(move || {
+                loop {
+                    let job = {
+                        let mut q = p.jobs.lock().unwrap();
+                        loop {
+                            if let Some(j) = q.pop() {
+                                break j;
+                            }
+                            q = p.cv.wait(q).unwrap();
+                        }
+                    };
+                    job();
+                }
+            });
+        }
+        p
+    })
+}
+
+fn spawn_job(job: Job) {
+    let p = pool();
+    p.jobs.lock().unwrap().push(job);
+    p.cv.notify_one();
 }
 
 impl ImageLoader for ScaledImageLoader {
@@ -81,7 +266,7 @@ impl ImageLoader for ScaledImageLoader {
 
     fn load(&self, ctx: &Context, uri: &str, hint: SizeHint) -> ImageLoadResult {
         let Some(path) = raster_path(uri) else { return Err(LoadError::NotSupported) };
-        let side = side_for(ctx, hint);
+        let side = side_for(ctx, hint, path);
         let slot = {
             let mut cache = self.cache.lock().unwrap();
             let key = (uri.to_string(), side);
@@ -91,13 +276,10 @@ impl ImageLoader for ScaledImageLoader {
                 let s: Arc<Mutex<Slot>> = Arc::new(Mutex::new(None));
                 cache.insert(key, s.clone());
                 let (s2, ctx2, p) = (s.clone(), ctx.clone(), path.to_string());
-                std::thread::Builder::new()
-                    .name("w11ui-img".into())
-                    .spawn(move || {
-                        *s2.lock().unwrap() = Some(decode(&p, side));
-                        ctx2.request_repaint();
-                    })
-                    .ok();
+                spawn_job(Box::new(move || {
+                    *s2.lock().unwrap() = Some(decode(&p, side));
+                    ctx2.request_repaint();
+                }));
                 s
             }
         };
@@ -158,10 +340,8 @@ impl TextureLoader for ScaledTextureLoader {
     }
 
     fn load(&self, ctx: &Context, uri: &str, options: TextureOptions, hint: SizeHint) -> TextureLoadResult {
-        if raster_path(uri).is_none() {
-            return Err(LoadError::NotSupported);
-        }
-        let side = side_for(ctx, hint);
+        let Some(path) = raster_path(uri) else { return Err(LoadError::NotSupported) };
+        let side = side_for(ctx, hint, path);
         let key = (uri.to_string(), options, side);
         {
             let mut c = self.cache.lock().unwrap();
@@ -175,10 +355,17 @@ impl TextureLoader for ScaledTextureLoader {
             drop(c);
             match ctx.try_load_image(uri, hint)? {
                 ImagePoll::Pending { size } => {
-                    return Ok(match near {
-                        Some(texture) => TexturePoll::Ready { texture },
-                        None => TexturePoll::Pending { size },
-                    })
+                    if let Some(texture) = near {
+                        return Ok(TexturePoll::Ready { texture });
+                    }
+                    // Cỡ lớn (khung xem trước, Quick Look) chưa có: nạp trước bản 256 px (thường có
+                    // sẵn trong cache thumbnail) để hiện ngay, rồi thay bằng bản nét khi xong.
+                    if side > 256 {
+                        if let Ok(TexturePoll::Ready { texture }) = self.load(ctx, uri, options, SizeHint::Size { width: 256, height: 256, maintain_aspect_ratio: true }) {
+                            return Ok(TexturePoll::Ready { texture });
+                        }
+                    }
+                    return Ok(TexturePoll::Pending { size });
                 }
                 ImagePoll::Ready { image } => {
                     let source = image.source_size();
@@ -205,8 +392,22 @@ impl TextureLoader for ScaledTextureLoader {
     fn end_pass(&self, pass_index: u64) {
         let mut c = self.cache.lock().unwrap();
         c.0 = pass_index;
-        // Bỏ texture không vẽ trong ~10 giây (giải phóng VRAM)
-        c.1.retain(|_, e| pass_index.saturating_sub(e.last_used) < 600);
+        // Giữ texture tới khi quá ngân sách bộ nhớ; khi quá thì bỏ cái lâu không vẽ nhất trước
+        // (trước đây bỏ sau ~10 giây không vẽ: cuộn lại là phải nạp lại, hiện vòng xoay).
+        const BUDGET: usize = 256 * 1024 * 1024;
+        let mut total: usize = c.1.values().map(|e| e.handle.byte_size()).sum();
+        if total > BUDGET {
+            let mut old: Vec<_> = c.1.iter().filter(|(_, e)| pass_index.saturating_sub(e.last_used) > 2).map(|(k, e)| (e.last_used, k.clone())).collect();
+            old.sort_by_key(|(u, _)| *u);
+            for (_, k) in old {
+                if total <= BUDGET {
+                    break;
+                }
+                if let Some(e) = c.1.remove(&k) {
+                    total -= e.handle.byte_size();
+                }
+            }
+        }
     }
 
     fn byte_size(&self) -> usize {
