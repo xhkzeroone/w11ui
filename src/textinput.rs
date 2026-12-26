@@ -244,6 +244,8 @@ struct Sent {
 
 /// Một text-input-v3 cho cửa sổ chính.
 pub struct TextInput {
+    /// Luồng đọc sự kiện bộ gõ; huỷ trước các trường khác, lúc wl_display còn sống.
+    _helper: crate::wlthread::Helper,
     conn: Connection,
     ti: ZwpTextInputV3,
     rx: Receiver<Vec<egui::Event>>,
@@ -300,17 +302,11 @@ impl TextInput {
         let seat: WlSeat = registry.bind(sn, sv.min(5), &qh, ());
         let ti = manager.get_text_input(&seat, &qh, ());
         queue.roundtrip(&mut st).map_err(|e| e.to_string())?;
-        std::thread::Builder::new()
-            .name("w11ui-textinput".into())
-            .spawn(move || {
-                let _keep = (manager, seat);
-                while queue.blocking_dispatch(&mut st).is_ok() {}
-            })
-            .map_err(|e| e.to_string())?;
+        let helper = crate::wlthread::spawn("w11ui-textinput", queue, st, (manager, seat))?;
         // Preedit do module này vẽ (theo hint của bộ gõ), không dùng gạch chân mặc định của egui
         plain_preedit(ctx);
         ctx.data_mut(|d| d.insert_temp(shared_id(), Shared { current: current.clone(), version }));
-        Ok(TextInput { conn, ti, rx, sent, focused, preediting, state: Sent::default(), version, current, by_ime: false, multiline: false })
+        Ok(TextInput { _helper: helper, conn, ti, rx, sent, focused, preediting, state: Sent::default(), version, current, by_ime: false, multiline: false })
     }
 
     /// Gọi trong `eframe::App::raw_input_hook`: thêm các sự kiện bộ gõ vào khung hình này.

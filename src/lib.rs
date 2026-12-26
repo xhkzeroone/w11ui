@@ -28,6 +28,7 @@ pub mod sysconf;
 pub mod tabdrag;
 pub mod tabs;
 pub mod textinput;
+mod wlthread;
 pub mod xdg;
 
 pub use dbusmenu::{GlobalMenu, MenuItem, MenuStatus};

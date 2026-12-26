@@ -374,6 +374,8 @@ fn percent_decode(s: &str) -> String {
 }
 
 pub struct Dnd {
+    /// Luồng đọc sự kiện DnD; huỷ trước các trường khác, lúc wl_display còn sống.
+    _helper: crate::wlthread::Helper,
     conn: Connection,
     qh: QueueHandle<State>,
     manager: WlDataDeviceManager,
@@ -442,13 +444,9 @@ impl Dnd {
         let surface = WlSurface::from_id(&conn, sid).map_err(|e| e.to_string())?;
         queue.roundtrip(&mut st).map_err(|e| e.to_string())?;
         // Thread riêng xử lý sự kiện DnD, để phản hồi compositor kịp thời kể cả khi UI đang rảnh.
-        std::thread::Builder::new()
-            .name("w11ui-dnd".into())
-            .spawn(move || {
-                while queue.blocking_dispatch(&mut st).is_ok() {}
-            })
-            .map_err(|e| e.to_string())?;
+        let helper = crate::wlthread::spawn("w11ui-dnd", queue, st, ())?;
         Ok(Dnd {
+            _helper: helper,
             conn,
             qh,
             manager,
