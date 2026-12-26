@@ -596,6 +596,11 @@ struct IconIndex {
     map: HashMap<String, PathBuf>,
 }
 
+/// Tên icon theme đang dùng (vd. "Fluent-orange-dark").
+pub fn icon_theme_name() -> String {
+    current_icon_theme()
+}
+
 fn current_icon_theme() -> String {
     let kde = config_home().join("kdeglobals");
     if let Ok(t) = fs::read_to_string(kde) {
@@ -648,10 +653,26 @@ fn theme_chain() -> Vec<String> {
     chain
 }
 
-static ICON_INDEX: OnceLock<IconIndex> = OnceLock::new();
+/// Chỉ mục icon theme hiện tại; `None` = chưa quét (hoặc theme vừa đổi, đang quét lại).
+static ICON_INDEX: std::sync::RwLock<Option<std::sync::Arc<IconIndex>>> = std::sync::RwLock::new(None);
 
-fn icon_index() -> &'static IconIndex {
-    ICON_INDEX.get_or_init(|| {
+fn icon_index() -> std::sync::Arc<IconIndex> {
+    if let Some(i) = ICON_INDEX.read().unwrap().clone() {
+        return i;
+    }
+    let i = std::sync::Arc::new(build_icon_index());
+    *ICON_INDEX.write().unwrap() = Some(i.clone());
+    i
+}
+
+/// Icon theme vừa đổi: quét lại ở nền (trong lúc quét, app dùng icon tự vẽ).
+pub fn reload_icon_theme() {
+    *ICON_INDEX.write().unwrap() = None;
+    warm_up_icons();
+}
+
+fn build_icon_index() -> IconIndex {
+    {
         let mut map: HashMap<String, (i32, PathBuf)> = HashMap::new();
         // điểm: theme ưu tiên trước; trong theme thì svg/scalable hoặc png gần 48px
         for (rank, theme) in theme_chain().iter().enumerate() {
@@ -709,7 +730,7 @@ fn icon_index() -> &'static IconIndex {
             }
         }
         IconIndex { map: map.into_iter().map(|(k, (_, p))| (k, p)).collect() }
-    })
+    }
 }
 
 /// Đường dẫn file icon cho tên icon (theo icon theme hiện tại, có kế thừa).
@@ -741,6 +762,6 @@ pub fn icon_uri_ready(name: &str) -> Option<String> {
     if p.is_absolute() {
         return p.exists().then(|| format!("file://{}", p.display()));
     }
-    let idx = ICON_INDEX.get()?;
+    let idx = ICON_INDEX.read().unwrap().clone()?;
     idx.map.get(name).map(|p| format!("file://{}", p.display()))
 }

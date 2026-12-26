@@ -10,8 +10,140 @@ use crate::style;
 
 pub const BAR_HEIGHT: f32 = 40.0;
 pub const CONTROL_WIDTH: f32 = 46.0;
-/// Tổng chiều rộng 3 nút điều khiển cửa sổ.
-pub const CONTROLS_WIDTH: f32 = CONTROL_WIDTH * 3.0;
+/// Breeze (cỡ nút mặc định): nút tròn 18 px, cách nhau 4 px, lề cạnh cửa sổ 6 px.
+const BREEZE_BTN: f32 = 18.0;
+const BREEZE_SLOT: f32 = BREEZE_BTN + 4.0;
+const BREEZE_MARGIN: f32 = 6.0;
+
+// ---------------------------------------------------------------------------------------------
+// Theo window decoration của KDE (kwinrc): thứ tự nút, nút nằm trái hay phải, kiểu vẽ.
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Button {
+    Minimize,
+    Maximize,
+    Close,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ButtonStyle {
+    /// Ô chữ nhật 46 px, hover xám, Close hover đỏ (Windows 11)
+    Windows,
+    /// Ký hiệu mảnh, hover thành vòng tròn đầy, Close hover tròn đỏ (Breeze của KDE)
+    Breeze,
+}
+
+#[derive(Clone, Debug)]
+pub struct Decoration {
+    pub left: Vec<Button>,
+    pub right: Vec<Button>,
+    pub style: ButtonStyle,
+}
+
+impl Decoration {
+    fn slot(&self) -> f32 {
+        match self.style {
+            ButtonStyle::Windows => CONTROL_WIDTH,
+            ButtonStyle::Breeze => BREEZE_SLOT,
+        }
+    }
+    pub fn left_width(&self) -> f32 {
+        if self.left.is_empty() { 0.0 } else { self.left.len() as f32 * self.slot() + if self.style == ButtonStyle::Breeze { BREEZE_MARGIN + 8.0 } else { 8.0 } }
+    }
+    pub fn right_width(&self) -> f32 {
+        if self.right.is_empty() { 0.0 } else { self.right.len() as f32 * self.slot() + if self.style == ButtonStyle::Breeze { BREEZE_MARGIN } else { 0.0 } }
+    }
+}
+
+fn parse_buttons(s: &str) -> Vec<Button> {
+    // Mã nút của KWin: I = thu nhỏ, A = phóng to, X = đóng (các nút khác chưa hỗ trợ)
+    s.chars()
+        .filter_map(|c| match c {
+            'I' => Some(Button::Minimize),
+            'A' => Some(Button::Maximize),
+            'X' => Some(Button::Close),
+            _ => None,
+        })
+        .collect()
+}
+
+fn read_kwinrc() -> Option<Decoration> {
+    let path = crate::xdg::config_home().join("kwinrc");
+    let text = std::fs::read_to_string(path).ok();
+    let in_kde = std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.contains("KDE"));
+    if text.is_none() && !in_kde {
+        return None;
+    }
+    let (mut left, mut right, mut lib) = (None, None, None);
+    let mut in_group = false;
+    for l in text.as_deref().unwrap_or("").lines() {
+        let l = l.trim();
+        if l.starts_with('[') {
+            in_group = l == "[org.kde.kdecoration2]";
+            continue;
+        }
+        if !in_group {
+            continue;
+        }
+        if let Some((k, v)) = l.split_once('=') {
+            match k {
+                "ButtonsOnLeft" => left = Some(v.to_string()),
+                "ButtonsOnRight" => right = Some(v.to_string()),
+                "library" => lib = Some(v.to_string()),
+                _ => {}
+            }
+        }
+    }
+    // Mặc định của KWin: trái "MS", phải "HIAX"
+    let left = parse_buttons(left.as_deref().unwrap_or("MS"));
+    let right = parse_buttons(right.as_deref().unwrap_or("HIAX"));
+    let style = if lib.as_deref().unwrap_or("org.kde.breeze") == "org.kde.breeze" { ButtonStyle::Breeze } else { ButtonStyle::Windows };
+    Some(Decoration { left, right, style })
+}
+
+static DECO: std::sync::RwLock<Option<std::sync::Arc<Decoration>>> = std::sync::RwLock::new(None);
+
+fn load_decoration() -> Decoration {
+    read_kwinrc().unwrap_or(Decoration {
+        left: vec![],
+        right: vec![Button::Minimize, Button::Maximize, Button::Close],
+        style: ButtonStyle::Windows,
+    })
+}
+
+/// Decoration hiện tại: theo KDE nếu có, không thì kiểu Windows 11 (3 nút bên phải).
+pub fn decoration() -> std::sync::Arc<Decoration> {
+    if let Some(d) = DECO.read().unwrap().clone() {
+        return d;
+    }
+    let d = std::sync::Arc::new(load_decoration());
+    *DECO.write().unwrap() = Some(d.clone());
+    d
+}
+
+/// Đọc lại decoration (khi kwinrc đổi).
+pub fn reload_decoration() {
+    *DECO.write().unwrap() = Some(std::sync::Arc::new(load_decoration()));
+}
+
+/// Chiều rộng các nút điều khiển bên phải.
+pub fn controls_width() -> f32 {
+    decoration().right_width()
+}
+
+/// Mở menu cửa sổ của KWin (như Alt+F3) cho cửa sổ đang được chọn.
+pub fn show_window_menu() {
+    std::thread::spawn(|| {
+        let Ok(c) = zbus::blocking::Connection::session() else { return };
+        let _ = c.call_method(
+            Some("org.kde.kglobalaccel"),
+            "/component/kwin",
+            Some("org.kde.kglobalaccel.Component"),
+            "invokeShortcut",
+            &("Window Operations Menu",),
+        );
+    });
+}
 const RESIZE_MARGIN: f32 = 6.0;
 const CLOSE_RED: Color32 = Color32::from_rgb(0xC4, 0x2B, 0x1C);
 
@@ -39,18 +171,29 @@ pub fn title_bar<R>(ui: &mut Ui, id: &str, contents: impl FnOnce(&mut Ui) -> R) 
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
+                let deco = decoration();
+                if !deco.left.is_empty() {
+                    ui.add_space(if deco.style == ButtonStyle::Breeze { BREEZE_MARGIN } else { 0.0 });
+                    buttons(ui, &deco.left, deco.style);
+                    ui.add_space(8.0);
+                }
                 ui.add_space(6.0);
                 let r = contents(ui);
-                let drag_w = ui.available_width() - CONTROLS_WIDTH;
+                let drag_w = ui.available_width() - deco.right_width();
                 if drag_w > 0.0 {
                     let drag = ui.allocate_response(vec2(drag_w, BAR_HEIGHT), Sense::click_and_drag());
                     if drag.double_clicked() {
                         toggle_maximize(ui.ctx());
                     } else if drag.drag_started_by(egui::PointerButton::Primary) {
                         ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
+                    } else if drag.secondary_clicked() {
+                        show_window_menu();
                     }
                 }
-                window_controls(ui);
+                buttons(ui, &deco.right, deco.style);
+                if deco.style == ButtonStyle::Breeze && !deco.right.is_empty() {
+                    ui.add_space(BREEZE_MARGIN);
+                }
                 r
             })
             .inner
@@ -75,46 +218,95 @@ pub fn toggle_maximize(ctx: &egui::Context) {
     ctx.send_viewport_cmd(ViewportCommand::Maximized(!m));
 }
 
-/// Ba nút Minimize / Maximize(Restore) / Close.
+/// Các nút điều khiển theo decoration hiện tại (bên phải).
 pub fn window_controls(ui: &mut Ui) {
+    let d = decoration();
+    buttons(ui, &d.right, d.style);
+}
+
+fn buttons(ui: &mut Ui, list: &[Button], style: ButtonStyle) {
     let ctx = ui.ctx().clone();
     let maximized = is_maximized(&ctx);
     let focused = ctx.input(|i| i.viewport().focused.unwrap_or(true));
-    let items = [
-        (Icon::Minimize, t!("w11ui.minimize")),
-        (if maximized { Icon::Restore } else { Icon::Maximize }, if maximized { t!("w11ui.restore") } else { t!("w11ui.maximize") }),
-        (Icon::Close, t!("w11ui.close")),
-    ];
-    for (icon, tip) in items {
-        let (rect, resp) = ui.allocate_exact_size(vec2(CONTROL_WIDTH, BAR_HEIGHT), Sense::click());
+    let w = match style {
+        ButtonStyle::Windows => CONTROL_WIDTH,
+        ButtonStyle::Breeze => BREEZE_SLOT,
+    };
+    for &b in list {
+        let tip = match b {
+            Button::Minimize => t!("w11ui.minimize"),
+            Button::Maximize if maximized => t!("w11ui.restore"),
+            Button::Maximize => t!("w11ui.maximize"),
+            Button::Close => t!("w11ui.close"),
+        };
+        let (rect, resp) = ui.allocate_exact_size(vec2(w, BAR_HEIGHT), Sense::click());
         let hot = resp.hovered() || resp.is_pointer_button_down_on();
-        let mut col = ui.visuals().text_color();
-        if !focused {
-            col = ui.visuals().weak_text_color();
-        }
-        if hot {
-            if icon == Icon::Close {
-                let red = if resp.is_pointer_button_down_on() { CLOSE_RED.gamma_multiply(0.85) } else { CLOSE_RED };
-                ui.painter().rect_filled(rect, 0.0, red);
-                col = Color32::WHITE;
-            } else {
-                ui.painter().rect_filled(rect, 0.0, ui.visuals().widgets.hovered.weak_bg_fill);
+        let down = resp.is_pointer_button_down_on();
+        let mut col = if focused { ui.visuals().text_color() } else { ui.visuals().weak_text_color() };
+        match style {
+            ButtonStyle::Windows => {
+                if hot {
+                    if b == Button::Close {
+                        let red = if down { CLOSE_RED.gamma_multiply(0.85) } else { CLOSE_RED };
+                        ui.painter().rect_filled(rect, 0.0, red);
+                        col = Color32::WHITE;
+                    } else {
+                        ui.painter().rect_filled(rect, 0.0, ui.visuals().widgets.hovered.weak_bg_fill);
+                    }
+                }
+                let glyph = Rect::from_center_size(rect.center(), vec2(10.0, 10.0));
+                match b {
+                    Button::Close => {
+                        ui.painter().line_segment([glyph.left_top(), glyph.right_bottom()], Stroke::new(1.0, col));
+                        ui.painter().line_segment([glyph.right_top(), glyph.left_bottom()], Stroke::new(1.0, col));
+                    }
+                    Button::Minimize => icons::paint(ui.painter(), glyph, Icon::Minimize, col),
+                    Button::Maximize => icons::paint(ui.painter(), glyph, if maximized { Icon::Restore } else { Icon::Maximize }, col),
+                }
             }
-        }
-        let glyph = Rect::from_center_size(rect.center(), vec2(10.0, 10.0));
-        if icon == Icon::Close {
-            ui.painter().line_segment([glyph.left_top(), glyph.right_bottom()], Stroke::new(1.0, col));
-            ui.painter().line_segment([glyph.right_top(), glyph.left_bottom()], Stroke::new(1.0, col));
-        } else {
-            icons::paint(ui.painter(), glyph, icon, col);
+            ButtonStyle::Breeze => paint_breeze(ui, rect, b, maximized, hot, down, col),
         }
         let resp = resp.on_hover_text(tip.as_ref());
         if resp.clicked() {
-            match icon {
-                Icon::Minimize => ctx.send_viewport_cmd(ViewportCommand::Minimized(true)),
-                Icon::Close => ctx.send_viewport_cmd(ViewportCommand::Close),
-                _ => toggle_maximize(&ctx),
+            match b {
+                Button::Minimize => ctx.send_viewport_cmd(ViewportCommand::Minimized(true)),
+                Button::Close => ctx.send_viewport_cmd(ViewportCommand::Close),
+                Button::Maximize => toggle_maximize(&ctx),
             }
+        }
+    }
+}
+
+/// Nút kiểu Breeze: ký hiệu nét 1.5 px (v, ^, ◇, ✕); rê chuột thì hiện vòng tròn đầy
+/// màu chữ (ký hiệu đổi sang màu nền), nút Đóng thì vòng tròn đỏ.
+fn paint_breeze(ui: &Ui, rect: Rect, b: Button, maximized: bool, hot: bool, down: bool, col: Color32) {
+    const BREEZE_RED: Color32 = Color32::from_rgb(0xDA, 0x44, 0x53);
+    let p = ui.painter();
+    // Breeze vẽ trong lưới 18×18 rồi phóng theo cỡ nút; toạ độ dưới đây lấy từ breezebutton.cpp
+    let box_ = Rect::from_center_size(rect.center(), vec2(BREEZE_BTN, BREEZE_BTN));
+    let k = BREEZE_BTN / 18.0;
+    let at = |x: f32, y: f32| box_.min + vec2(x * k, y * k);
+    let mut fg = col;
+    if hot {
+        let fill = if b == Button::Close { BREEZE_RED } else { col };
+        let fill = if down { fill.gamma_multiply(0.75) } else { fill };
+        p.circle_filled(box_.center(), BREEZE_BTN / 2.0, fill);
+        fg = if b == Button::Close { Color32::WHITE } else { ui.visuals().panel_fill };
+    }
+    let s = Stroke::new(1.15 * k, fg);
+    match b {
+        Button::Minimize => {
+            p.line(vec![at(4.0, 7.0), at(9.0, 12.0), at(14.0, 7.0)], s);
+        }
+        Button::Maximize if maximized => {
+            p.add(egui::Shape::closed_line(vec![at(4.5, 9.0), at(9.0, 4.5), at(13.5, 9.0), at(9.0, 13.5)], s));
+        }
+        Button::Maximize => {
+            p.line(vec![at(4.0, 11.0), at(9.0, 6.0), at(14.0, 11.0)], s);
+        }
+        Button::Close => {
+            p.line_segment([at(5.0, 5.0), at(13.0, 13.0)], s);
+            p.line_segment([at(13.0, 5.0), at(5.0, 13.0)], s);
         }
     }
 }

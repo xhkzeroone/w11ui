@@ -53,7 +53,7 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
     let start = ui.cursor().min;
     let h = chrome::BAR_HEIGHT;
     let plus_w = 40.0;
-    let room = ui.available_width() - chrome::CONTROLS_WIDTH - min_drag - plus_w;
+    let room = ui.available_width() - chrome::controls_width() - min_drag - plus_w;
     let tab_w = (room / tabs.len().max(1) as f32).clamp(72.0, 240.0);
     let closable = tabs.len() > 1;
     let drag_id = egui::Id::unique("w11ui_tab_drag");

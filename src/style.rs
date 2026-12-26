@@ -47,11 +47,7 @@ pub fn install(ctx: &egui::Context, opts: &Options) {
         }
         s.visuals.window_corner_radius = CornerRadius::same(8);
         s.visuals.menu_corner_radius = CornerRadius::same(8);
-        let dark = s.visuals.dark_mode;
-        let a = accent.unwrap_or(if dark { WIN_BLUE_DARK } else { WIN_BLUE_LIGHT });
-        s.visuals.selection.bg_fill = a.gamma_multiply(if dark { 0.32 } else { 0.22 });
-        s.visuals.selection.stroke = Stroke::new(1.0, a);
-        s.visuals.hyperlink_color = a;
+        set_accent(&mut s.visuals, accent);
         use egui::TextStyle::*;
         s.text_styles.insert(Body, FontId::proportional(body));
         s.text_styles.insert(Button, FontId::proportional(body));
@@ -59,6 +55,39 @@ pub fn install(ctx: &egui::Context, opts: &Options) {
         s.text_styles.insert(Heading, FontId::proportional(body + 6.5));
         s.text_styles.insert(Monospace, FontId::monospace(body - 1.0));
     });
+}
+
+fn set_accent(v: &mut Visuals, accent: Option<Color32>) {
+    let dark = v.dark_mode;
+    let a = accent.unwrap_or(if dark { WIN_BLUE_DARK } else { WIN_BLUE_LIGHT });
+    v.selection.bg_fill = a.gamma_multiply(if dark { 0.32 } else { 0.22 });
+    v.selection.stroke = Stroke::new(1.0, a);
+    v.hyperlink_color = a;
+}
+
+/// Đổi màu nhấn khi app đang chạy (vd. người dùng đổi Accent color trong KDE).
+pub fn apply_accent(ctx: &egui::Context, accent: Option<Color32>) {
+    ctx.all_styles_mut(|s| set_accent(&mut s.visuals, accent));
+}
+
+/// Nền cửa sổ của bảng màu KDE là tối hay sáng (`None` nếu không đọc được).
+pub fn kde_is_dark() -> Option<bool> {
+    let txt = fs::read_to_string(dirs_config()?.join("kdeglobals")).ok()?;
+    let mut section = "";
+    for line in txt.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            section = line;
+            continue;
+        }
+        if section == "[Colors:Window]" {
+            if let Some(c) = line.strip_prefix("BackgroundNormal=").and_then(parse_rgb) {
+                let l = 0.2126 * c.r() as f32 + 0.7152 * c.g() as f32 + 0.0722 * c.b() as f32;
+                return Some(l < 128.0);
+            }
+        }
+    }
+    None
 }
 
 /// Màu nhấn hiện tại (từ style đã cài).
