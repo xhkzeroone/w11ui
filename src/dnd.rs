@@ -80,6 +80,16 @@ enum Payload {
 }
 
 type SharedPayload = Arc<Mutex<Option<Payload>>>;
+
+/// Tiến trình lần kéo do ta khởi động, xem [`Dnd::drop_released`].
+#[derive(Default)]
+struct DragProgress {
+    /// Lúc người dùng thả chuột (`dnd_drop_performed`)
+    performed: Option<std::time::Instant>,
+    /// Bên dưới con trỏ có cửa sổ nhận dữ liệu (`target` khác rỗng)
+    accepted: bool,
+}
+type SharedProgress = Arc<Mutex<DragProgress>>;
 /// Kiểu MIME riêng -> vùng chấp nhận (toạ độ bề mặt). `None` = cả cửa sổ.
 type AcceptMap = Arc<Mutex<HashMap<String, Option<egui::Rect>>>>;
 
@@ -95,6 +105,7 @@ pub struct State {
     payload: SharedPayload,
     accept: AcceptMap,
     source_action: Option<DropAction>,
+    progress: SharedProgress,
 }
 
 impl State {
@@ -311,6 +322,11 @@ impl Dispatch<WlDataSource, ()> for State {
                 }
             }
             wl_data_source::Event::Action { dnd_action } => st.source_action = to_action(dnd_action),
+            wl_data_source::Event::Target { mime_type } => st.progress.lock().unwrap().accepted = mime_type.is_some(),
+            wl_data_source::Event::DndDropPerformed => {
+                st.progress.lock().unwrap().performed = Some(std::time::Instant::now());
+                st.ctx.request_repaint();
+            }
             wl_data_source::Event::Cancelled => {
                 src.destroy();
                 *st.payload.lock().unwrap() = None;
@@ -375,6 +391,7 @@ pub struct Dnd {
     dragging_data: Option<String>,
     icon: Option<WlSurface>,
     release_pending: bool,
+    progress: SharedProgress,
 }
 
 impl Dnd {
@@ -395,6 +412,7 @@ impl Dnd {
         let serial = Arc::new(AtomicU32::new(0));
         let payload: SharedPayload = Arc::new(Mutex::new(None));
         let accept: AcceptMap = Arc::new(Mutex::new(HashMap::new()));
+        let progress: SharedProgress = Arc::default();
         let mut st = State {
             globals: vec![],
             press_serial: serial.clone(),
@@ -407,6 +425,7 @@ impl Dnd {
             payload: payload.clone(),
             accept: accept.clone(),
             source_action: None,
+            progress: progress.clone(),
         };
         queue.roundtrip(&mut st).map_err(|e| e.to_string())?;
         let find = |n: &str| st.globals.iter().find(|g| g.1 == n).map(|g| (g.0, g.2));
@@ -447,6 +466,7 @@ impl Dnd {
             dragging_data: None,
             icon: None,
             release_pending: false,
+            progress,
         })
     }
 
@@ -469,6 +489,7 @@ impl Dnd {
             return false;
         }
         *self.payload.lock().unwrap() = Some(Payload::Data { data: data.clone() });
+        *self.progress.lock().unwrap() = DragProgress::default();
         let src = self.manager.create_data_source(&self.qh, ());
         src.offer(mime.to_string());
         if src.version() >= 3 {
@@ -483,6 +504,14 @@ impl Dnd {
         self.dragging_data = Some(data);
         let _ = self.conn.flush();
         true
+    }
+
+    /// Lần kéo đang diễn ra đã được thả chưa: `Some((đã bao lâu, có cửa sổ nhận không))`.
+    /// Compositor đôi khi báo kết thúc (`DragFinished`) chậm vài giây sau khi thả;
+    /// app có thể dựa vào đây để xử lý ngay.
+    pub fn drop_released(&self) -> Option<(std::time::Duration, bool)> {
+        let p = self.progress.lock().unwrap();
+        p.performed.map(|t| (t.elapsed(), p.accepted))
     }
 
     /// Tạo bề mặt icon kéo từ ảnh RGBA (qua bộ nhớ chia sẻ).

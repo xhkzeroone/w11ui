@@ -119,6 +119,19 @@ impl TabDrag {
     /// Gọi mỗi khung hình. Có ảnh chụp rồi (hoặc chờ quá lâu) thì bắt đầu kéo; `payload(id)`
     /// tạo dữ liệu của tab (`None` = tab không còn nữa).
     pub fn tick(&mut self, ctx: &Context, dnd: Option<&mut Dnd>, payload: impl FnOnce(&str) -> Option<String>) -> Option<Outcome> {
+        // Đã thả chuột mà compositor chưa báo xong: không bắt người dùng chờ.
+        // Không ai nhận -> tách ngay; có cửa sổ nhận (cửa sổ khác của app) -> chờ tối đa 7 giây.
+        if self.dragging.is_some() {
+            if let Some((t, accepted)) = dnd.as_ref().and_then(|d| d.drop_released()) {
+                let limit = if accepted { Duration::from_secs(7) } else { Duration::from_millis(60) };
+                if t >= limit && !self.dropped_on_self {
+                    let (id, payload) = self.dragging.take().unwrap_or_default();
+                    return Some(Outcome::Detach { id, payload: Some(payload) });
+                }
+                ctx.request_repaint_after(Duration::from_millis(30));
+            }
+            return None;
+        }
         let (_, shot, since) = self.wait.as_ref()?;
         let img = shot.lock().unwrap().clone();
         if img.is_none() && since.elapsed() < Duration::from_millis(250) {
@@ -215,12 +228,19 @@ fn drag_thumbnail(img: &egui::ColorImage, grab: Pos2, ppp: f32) -> DragImage {
     let tw = ((360.0 * ppp) as u32).min(w as u32).max(1);
     let th = ((h as f32 * tw as f32 / w.max(1) as f32) as u32).max(1);
     let mut t = image::imageops::resize(&buf, tw, th, image::imageops::FilterType::Triangle);
+    // Bo góc (10 px, ảnh đã thu nhỏ nên to hơn góc cửa sổ một chút), viền mảnh theo đường bo, khử răng cưa
+    let r = 10.0 * ppp;
+    let (fw, fh) = (tw as f32, th as f32);
     for (x, y, p) in t.enumerate_pixels_mut() {
-        if x == 0 || y == 0 || x + 1 == tw || y + 1 == th {
-            *p = image::Rgba([120, 120, 120, 255]);
-        } else {
-            p.0[3] = 225;
-        }
+        let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+        // khoảng cách có dấu tới mép hình chữ nhật bo góc (âm = bên trong)
+        let qx = (cx - fw / 2.0).abs() - (fw / 2.0 - r);
+        let qy = (cy - fh / 2.0).abs() - (fh / 2.0 - r);
+        let d = (qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0)) - r;
+        let cover = (0.5 - d).clamp(0.0, 1.0);
+        let border = (1.0 - (d + 1.0).abs()).clamp(0.0, 1.0) * ppp.min(1.5);
+        let mix = |c: u8| (c as f32 * (1.0 - border) + 120.0 * border) as u8;
+        p.0 = [mix(p.0[0]), mix(p.0[1]), mix(p.0[2]), (cover * (225.0 + 30.0 * border)) as u8];
     }
     let k = tw as f32 / w.max(1) as f32;
     let hx = (grab.x * ppp * k) as i32;
