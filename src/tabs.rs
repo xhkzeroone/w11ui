@@ -27,13 +27,30 @@ pub enum TabEvent {
     New,
     /// Kéo ngang để đổi chỗ: (từ, đến).
     Move(usize, usize),
-    /// Tab được thả ra ngoài cửa sổ (hoặc kéo xa xuống dưới thanh tab).
+    /// Tab vừa bị kéo ra khỏi thanh tab (chuột vẫn đang giữ) — lúc để bắt đầu kéo-thả
+    /// giữa các cửa sổ, như Chrome (xem `dnd::Dnd::start_drag_data`).
     DragOut(usize),
+}
+
+/// Kết quả của [`tab_strip_ex`].
+pub struct StripOut {
+    pub events: Vec<TabEvent>,
+    /// Vùng thanh tab (để khai báo vùng nhận tab thả vào).
+    pub rect: Rect,
+    /// Vị trí chèn ứng với `drop_x`.
+    pub insert_at: Option<usize>,
 }
 
 /// Vẽ dãy tab + nút "+". `min_drag` = chừa tối thiểu bao nhiêu px cho vùng kéo cửa sổ.
 pub fn tab_strip(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32) -> Vec<TabEvent> {
+    tab_strip_ex(ui, tabs, active, min_drag, None).events
+}
+
+/// Như [`tab_strip`], thêm: `drop_x` = hoành độ của một tab đang được kéo tới từ cửa sổ khác;
+/// thanh tab vẽ vạch chỗ chèn và trả về chỉ số chèn.
+pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32, drop_x: Option<f32>) -> StripOut {
     let mut ev = vec![];
+    let start = ui.cursor().min;
     let h = chrome::BAR_HEIGHT;
     let plus_w = 40.0;
     let room = ui.available_width() - chrome::CONTROLS_WIDTH - min_drag - plus_w;
@@ -55,10 +72,14 @@ pub fn tab_strip(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32) ->
         }
         if resp.drag_stopped() {
             ui.ctx().data_mut(|d| d.remove::<usize>(drag_id));
-            let screen = ui.ctx().content_rect();
+        }
+        // Kéo ra khỏi thanh tab (lên/xuống quá xa, hoặc ra ngoài cửa sổ) -> tách
+        if dragging == Some(i) && resp.dragged() {
             if let Some(p) = pointer {
-                if !screen.contains(p) || p.y > full.max.y + 60.0 {
-                    ev.push(TabEvent::DragOut(dragging.unwrap_or(i)));
+                let screen = ui.ctx().content_rect();
+                if !screen.contains(p) || p.y > full.max.y + 28.0 || p.y < full.min.y - 20.0 {
+                    ui.ctx().data_mut(|d| d.remove::<usize>(drag_id));
+                    ev.push(TabEvent::DragOut(i));
                 }
             }
         }
@@ -124,8 +145,21 @@ pub fn tab_strip(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32) ->
         let _ = cresp.on_hover_text(t!("w11ui.close_tab").as_ref());
     }
 
+    // Tab từ cửa sổ khác đang bay tới: vạch chỗ chèn
+    let mut insert_at = None;
+    if let Some(x) = drop_x {
+        let idx = rects.iter().position(|r| x < r.center().x).unwrap_or(rects.len());
+        let lx = if idx < rects.len() { rects[idx].min.x } else { rects.last().map_or(start.x, |r| r.max.x) };
+        let top = rects.first().map_or(start.y, |r| r.min.y) + 8.0;
+        let accent = ui.visuals().selection.stroke.color;
+        ui.painter().line_segment([pos2(lx, top), pos2(lx, top + h - 12.0)], Stroke::new(3.0, accent));
+        insert_at = Some(idx);
+    }
+
     // Đổi chỗ khi kéo ngang qua tab khác
-    if let (Some(from), Some(p)) = (dragging, pointer) {
+    if ev.iter().any(|e| matches!(e, TabEvent::DragOut(_))) {
+        // đã tách ra, không đổi chỗ nữa
+    } else if let (Some(from), Some(p)) = (dragging, pointer) {
         if p.y <= rects.first().map_or(0.0, |r| r.max.y) + 20.0 {
             if let Some(to) = rects.iter().position(|r| p.x >= r.min.x && p.x < r.max.x) {
                 if to != from {
@@ -163,5 +197,6 @@ pub fn tab_strip(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32) ->
     if resp.on_hover_text(t!("w11ui.new_tab").as_ref()).clicked() {
         ev.push(TabEvent::New);
     }
-    ev
+    let rect = Rect::from_min_max(start, pos2(full.max.x, start.y + h));
+    StripOut { events: ev, rect, insert_at }
 }

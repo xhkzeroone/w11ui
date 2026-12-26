@@ -6,7 +6,6 @@ edition = "2024"
 [dependencies]
 eframe.workspace = true
 egui.workspace = true
-futures-lite = "2.7.0"
 libc = "0.2.192"
 raw-window-handle = "0.6"
 rust-i18n.workspace = true

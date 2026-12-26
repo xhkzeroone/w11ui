@@ -6,9 +6,8 @@
 //! - [`icons`]: bộ icon vector tự vẽ (không cần font emoji hay icon theme).
 //! - [`chrome`]: khung cửa sổ tự vẽ — title bar, 3 nút điều khiển, kéo cạnh để resize.
 //! - [`tabs`]: thanh tab đặt trong title bar.
-//! - [`tabdrag`]: kéo tab ra thành cửa sổ riêng / gộp vào cửa sổ khác (qua D-Bus).
 //! - [`dbusmenu`]: global menu cho Plasma (DBusMenu + KWin appmenu), generic theo kiểu action.
-//! - [`dnd`]: kéo-thả file với app khác trên Wayland (cả kéo ra lẫn thả vào).
+//! - [`dnd`]: kéo-thả trên Wayland: file với app khác, và tab giữa các cửa sổ như Chrome.
 //! - [`xdg`]: MIME, ứng dụng đã cài, "Open with", icon theme.
 //! - [`i18n`]: chọn ngôn ngữ (dựa trên `rust-i18n`, dùng chung locale với app).
 
@@ -21,7 +20,6 @@ pub mod dbusmenu;
 pub mod i18n;
 pub mod icons;
 pub mod style;
-pub mod tabdrag;
 pub mod tabs;
 pub mod xdg;
 
