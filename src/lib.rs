@@ -8,6 +8,7 @@
 //! - [`tabs`]: thanh tab đặt trong title bar.
 //! - [`dbusmenu`]: global menu cho Plasma (DBusMenu + KWin appmenu), generic theo kiểu action.
 //! - [`dnd`]: kéo-thả trên Wayland: file với app khác, và tab giữa các cửa sổ như Chrome.
+//! - [`tabdrag`]: kéo tab ra / gộp tab vào giữa các cửa sổ của cùng app (dựa trên [`dnd`]).
 //! - [`xdg`]: MIME, ứng dụng đã cài, "Open with", icon theme.
 //! - [`textinput`]: bộ gõ qua text-input-v3 có surrounding text (Wayland).
 //! - [`i18n`]: chọn ngôn ngữ (dựa trên `rust-i18n`, dùng chung locale với app).
@@ -24,6 +25,7 @@ pub mod icons;
 pub mod imgload;
 pub mod style;
 pub mod sysconf;
+pub mod tabdrag;
 pub mod tabs;
 pub mod textinput;
 pub mod xdg;
