@@ -58,12 +58,14 @@ struct MimeDb {
     comments: HashMap<String, String>,
     /// mime -> tên icon chung (generic-icons), vd. text/x-rust -> text-x-generic
     generic: HashMap<String, String>,
+    /// mime -> icon riêng do app khai báo (file `icons`, từ `<icon name=…/>` trong mime package)
+    icons: HashMap<String, String>,
 }
 
 fn mime_db() -> &'static MimeDb {
     static DB: OnceLock<MimeDb> = OnceLock::new();
     DB.get_or_init(|| {
-        let mut db = MimeDb { globs: vec![], parents: HashMap::new(), aliases: HashMap::new(), comments: HashMap::new(), generic: HashMap::new() };
+        let mut db = MimeDb { globs: vec![], parents: HashMap::new(), aliases: HashMap::new(), comments: HashMap::new(), generic: HashMap::new(), icons: HashMap::new() };
         for dir in data_dirs().iter().rev() {
             let m = dir.join("mime");
             if let Ok(t) = fs::read_to_string(m.join("globs2")) {
@@ -79,6 +81,13 @@ fn mime_db() -> &'static MimeDb {
                 for l in t.lines() {
                     if let Some((c, p)) = l.split_once(' ') {
                         db.parents.entry(c.into()).or_default().push(p.into());
+                    }
+                }
+            }
+            if let Ok(t) = fs::read_to_string(m.join("icons")) {
+                for l in t.lines() {
+                    if let Some((mt, icon)) = l.split_once(':') {
+                        db.icons.insert(mt.into(), icon.into());
                     }
                 }
             }
@@ -132,6 +141,9 @@ pub fn mime_icon_names(mime: &str) -> Vec<String> {
     let db = mime_db();
     let mut out = vec![];
     for m in mime_with_parents(mime) {
+        if let Some(i) = db.icons.get(&m) {
+            out.push(i.clone());
+        }
         out.push(m.replace('/', "-"));
         if let Some(g) = db.generic.get(&m) {
             out.push(g.clone());
@@ -745,10 +757,13 @@ pub fn icon_path(name: &str) -> Option<PathBuf> {
 
 /// Quét trước icon theme ở thread nền để menu "Open with" mở tức thì.
 pub fn warm_up_icons() {
-    std::thread::spawn(|| {
-        let _ = icon_index();
-        let _ = mime_db();
-    });
+    std::thread::spawn(warm_up_icons_now);
+}
+
+/// Như [`warm_up_icons`] nhưng chạy ngay trên luồng gọi (chờ quét xong).
+pub fn warm_up_icons_now() {
+    let _ = icon_index();
+    let _ = mime_db();
 }
 
 /// URI dùng được với `egui::Image` (cần loader file + svg của egui_extras).

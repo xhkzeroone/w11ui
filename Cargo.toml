@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 eframe.workspace = true
 egui.workspace = true
+egui_extras = { workspace = true, features = ["file", "svg"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico", "tiff"] }
 libc = "0.2.192"
 raw-window-handle = "0.6"

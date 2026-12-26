@@ -26,6 +26,15 @@ impl Default for Options {
 
 /// Áp dụng font + style. Gọi một lần trong hàm tạo app.
 pub fn install(ctx: &egui::Context, opts: &Options) {
+    // icon theme (SVG/PNG từ file://) cần bộ nạp ảnh; ảnh lớn được thu nhỏ trước khi lên GPU
+    egui_extras::install_image_loaders(ctx);
+    crate::imgload::install(ctx);
+    // quét icon theme + MIME ở nền; xong thì vẽ lại để icon theme hiện ra ngay
+    let c = ctx.clone();
+    std::thread::spawn(move || {
+        crate::xdg::warm_up_icons_now();
+        c.request_repaint();
+    });
     if opts.system_fonts {
         install_system_fonts(ctx);
     } else {
