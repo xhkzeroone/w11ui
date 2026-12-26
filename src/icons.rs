@@ -37,6 +37,7 @@ pub enum Icon {
     Sort,
     ViewIcons,
     ViewDetails,
+    ViewTree,
     More,
     PreviewPane,
     Home,
@@ -180,6 +181,15 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 p.circle_filled(m.p(0.14, y), m.s(0.07), color);
                 line(p, vec![m.p(0.32, y), m.p(0.9, y)], s);
             }
+        }
+        Icon::ViewTree => {
+            // cây: dòng gốc, hai dòng con thụt vào nối bằng nhánh
+            p.circle_filled(m.p(0.14, 0.2), m.s(0.07), color);
+            line(p, vec![m.p(0.32, 0.2), m.p(0.9, 0.2)], s);
+            line(p, vec![m.p(0.14, 0.3), m.p(0.14, 0.8), m.p(0.3, 0.8)], s);
+            line(p, vec![m.p(0.14, 0.5), m.p(0.3, 0.5)], s);
+            line(p, vec![m.p(0.44, 0.5), m.p(0.9, 0.5)], s);
+            line(p, vec![m.p(0.44, 0.8), m.p(0.9, 0.8)], s);
         }
         Icon::More => {
             for x in [0.2, 0.5, 0.8] {
