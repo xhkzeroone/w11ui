@@ -56,7 +56,6 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
     let room = ui.available_width() - chrome::CONTROLS_WIDTH - min_drag - plus_w;
     let tab_w = (room / tabs.len().max(1) as f32).clamp(72.0, 240.0);
     let closable = tabs.len() > 1;
-    let dark = ui.visuals().dark_mode;
     let drag_id = egui::Id::unique("w11ui_tab_drag");
     let dragging: Option<usize> = ui.ctx().data(|d| d.get_temp(drag_id));
     let pointer = ui.ctx().input(|i| i.pointer.latest_pos());
@@ -107,15 +106,17 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
         match &tab.icon {
             TabIcon::None => {}
             TabIcon::Folder => {
-                icons::paint_folder(painter, ir);
+                icons::folder(ui, ir);
                 text_x = ir.max.x + 8.0;
             }
             TabIcon::Line(icon, c) => {
-                icons::paint(painter, ir, *icon, c.unwrap_or(ui.visuals().text_color()));
+                if !icons::paint_theme(ui, ir, icons::theme_names(*icon)) {
+                    icons::paint(painter, ir, *icon, c.unwrap_or(ui.visuals().text_color()));
+                }
                 text_x = ir.max.x + 8.0;
             }
             TabIcon::File(k, ext) => {
-                icons::paint_file(painter, ir, *k, ext, dark);
+                icons::file(ui, ir, *k, ext);
                 text_x = ir.max.x + 8.0;
             }
         }

@@ -56,12 +56,14 @@ struct MimeDb {
     parents: HashMap<String, Vec<String>>,
     aliases: HashMap<String, String>,
     comments: HashMap<String, String>,
+    /// mime -> tên icon chung (generic-icons), vd. text/x-rust -> text-x-generic
+    generic: HashMap<String, String>,
 }
 
 fn mime_db() -> &'static MimeDb {
     static DB: OnceLock<MimeDb> = OnceLock::new();
     DB.get_or_init(|| {
-        let mut db = MimeDb { globs: vec![], parents: HashMap::new(), aliases: HashMap::new(), comments: HashMap::new() };
+        let mut db = MimeDb { globs: vec![], parents: HashMap::new(), aliases: HashMap::new(), comments: HashMap::new(), generic: HashMap::new() };
         for dir in data_dirs().iter().rev() {
             let m = dir.join("mime");
             if let Ok(t) = fs::read_to_string(m.join("globs2")) {
@@ -77,6 +79,13 @@ fn mime_db() -> &'static MimeDb {
                 for l in t.lines() {
                     if let Some((c, p)) = l.split_once(' ') {
                         db.parents.entry(c.into()).or_default().push(p.into());
+                    }
+                }
+            }
+            if let Ok(t) = fs::read_to_string(m.join("generic-icons")) {
+                for l in t.lines() {
+                    if let Some((mt, icon)) = l.split_once(':') {
+                        db.generic.insert(mt.into(), icon.into());
                     }
                 }
             }
@@ -110,6 +119,30 @@ fn glob_match(pat: &str, name: &str, cs: bool) -> bool {
         }
     }
     false
+}
+
+/// MIME type chỉ theo tên file (không đọc file).
+pub fn mime_from_name(name: &str) -> Option<String> {
+    mime_db().globs.iter().find(|g| glob_match(&g.1, name, g.3)).map(|g| g.2.clone())
+}
+
+/// Các tên icon (theo icon theme) cho một MIME type, từ cụ thể đến chung:
+/// `application/pdf` -> `application-pdf`, icon chung (generic-icons), kiểu cha, `<media>-x-generic`.
+pub fn mime_icon_names(mime: &str) -> Vec<String> {
+    let db = mime_db();
+    let mut out = vec![];
+    for m in mime_with_parents(mime) {
+        out.push(m.replace('/', "-"));
+        if let Some(g) = db.generic.get(&m) {
+            out.push(g.clone());
+        }
+    }
+    if let Some((media, _)) = mime.split_once('/') {
+        out.push(format!("{media}-x-generic"));
+    }
+    out.push("unknown".into());
+    out.dedup();
+    out
 }
 
 /// MIME type của một đường dẫn: theo tên (globs), không khớp thì đoán text/binary.
@@ -640,17 +673,24 @@ fn icon_index() -> &'static IconIndex {
                         }
                         let name = p.file_stem().unwrap().to_string_lossy().to_string();
                         let ds = d.to_string_lossy();
-                        let size_score = if ext == "svg" {
-                            0
-                        } else {
-                            let n: i32 = ds
-                                .split('/')
-                                .filter_map(|c| c.split('x').next().and_then(|x| x.parse().ok()))
-                                .next()
-                                .unwrap_or(32);
-                            (n - 48).abs()
+                        // Kích thước theo tên thư mục: "scalable" tốt nhất, rồi gần 48px.
+                        // Bản < 32px thường là kiểu nét đơn sắc cho panel -> chỉ dùng khi không còn gì khác.
+                        let comps: Vec<&str> = ds.split('/').collect();
+                        let size = comps.iter().rev().find_map(|c| {
+                            if c.starts_with("scalable") {
+                                Some(None)
+                            } else {
+                                c.split(['x', '@']).next().and_then(|x| x.parse::<i32>().ok()).map(Some)
+                            }
+                        });
+                        let mut size_score = match size {
+                            Some(None) | None => 0,
+                            Some(Some(n)) => (n - 48).abs() + if n < 32 { 300 } else { 0 },
                         };
-                        let score = rank as i32 * 1000 + size_score;
+                        if ds.contains("symbolic") || name.ends_with("-symbolic") {
+                            size_score += 1000;
+                        }
+                        let score = rank as i32 * 100 + size_score;
                         if map.get(&name).is_none_or(|(s, _)| score < *s) {
                             map.insert(name, (score, p));
                         }

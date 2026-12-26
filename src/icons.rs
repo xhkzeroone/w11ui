@@ -60,6 +60,8 @@ pub enum Icon {
     Minimize,
     Maximize,
     Restore,
+    /// Đinh ghim (mục được ghim ở sidebar)
+    Pin,
 }
 
 /// Ánh xạ toạ độ chuẩn hoá [0,1]² vào rect.
@@ -258,6 +260,12 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(p, arc(&m, 0.5, -0.05, 0.7, 0.84, 2.3), s);
             p.circle_filled(m.p(0.5, 0.5), m.s(0.15), color);
         }
+        Icon::Pin => {
+            // đinh ghim nghiêng 45°: mũ, thân, mũi kim
+            line(p, vec![m.p(0.55, 0.12), m.p(0.88, 0.45)], s);
+            line(p, vec![m.p(0.62, 0.22), m.p(0.48, 0.4), m.p(0.3, 0.42), m.p(0.58, 0.7), m.p(0.6, 0.52), m.p(0.78, 0.38)], s);
+            line(p, vec![m.p(0.44, 0.56), m.p(0.14, 0.86)], s);
+        }
     }
 }
 
@@ -434,8 +442,110 @@ pub fn text_button(ui: &mut Ui, icon: Icon, text: &str, dropdown: bool) -> Respo
 }
 
 /// Dòng trong sidebar: icon màu + nhãn, toàn chiều rộng.
+// ---------------------------------------------------------------------------------------------
+// Icon từ icon theme của hệ thống (vd. Fluent, Breeze), icon tự vẽ ở trên chỉ dùng dự phòng.
+
+/// Tên icon theme ứng với các icon địa điểm.
+pub fn theme_names(icon: Icon) -> &'static [&'static str] {
+    match icon {
+        Icon::Home => &["user-home", "folder-home"],
+        Icon::Desktop => &["user-desktop", "folder-desktop"],
+        Icon::Documents => &["folder-documents"],
+        Icon::Downloads => &["folder-download", "folder-downloads"],
+        Icon::Pictures => &["folder-pictures", "folder-images"],
+        Icon::Music => &["folder-music"],
+        Icon::Videos => &["folder-videos", "folder-video"],
+        Icon::Pc => &["computer", "user-desktop"],
+        Icon::Drive => &["drive-harddisk", "drive-harddisk-system"],
+        Icon::Trash => &["user-trash", "trashcan_empty"],
+        _ => &[],
+    }
+}
+
+/// URI của icon đầu tiên có trong theme (không chờ: `None` nếu theme chưa quét xong).
+pub fn theme_uri<S: AsRef<str>>(names: &[S]) -> Option<String> {
+    names.iter().find_map(|n| crate::xdg::icon_uri_ready(n.as_ref()))
+}
+
+/// Vẽ icon theme vào `rect`; trả `false` nếu theme không có.
+pub fn paint_theme<S: AsRef<str>>(ui: &Ui, rect: Rect, names: &[S]) -> bool {
+    match theme_uri(names) {
+        Some(uri) => {
+            egui::Image::new(uri).paint_at(ui, rect);
+            true
+        }
+        None => false,
+    }
+}
+
+/// Icon thư mục: theo theme, dự phòng tự vẽ.
+pub fn folder(ui: &Ui, rect: Rect) {
+    if !paint_theme(ui, rect, &["folder"]) {
+        paint_folder(ui.painter(), rect);
+    }
+}
+
+/// Icon một địa điểm (Home, Downloads, This PC…): theo theme, dự phòng icon nét.
+pub fn place(ui: &Ui, rect: Rect, icon: Icon) {
+    if !paint_theme(ui, rect, theme_names(icon)) {
+        paint(ui.painter(), rect, icon, accent_of(icon).unwrap_or(ui.visuals().text_color()));
+    }
+}
+
+/// Tên icon theme cho file theo đuôi (lưu tạm theo đuôi để không tra MIME mỗi khung hình).
+fn file_icon_names(kind: FileKind, ext: &str) -> Vec<String> {
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    static CACHE: Mutex<Option<HashMap<String, Vec<String>>>> = Mutex::new(None);
+    let key = ext.to_ascii_lowercase();
+    if !key.is_empty() {
+        if let Some(v) = CACHE.lock().unwrap().get_or_insert_with(HashMap::new).get(&key) {
+            return v.clone();
+        }
+    }
+    let mut names = match crate::xdg::mime_from_name(&format!("x.{key}")) {
+        Some(m) if !key.is_empty() => crate::xdg::mime_icon_names(&m),
+        _ => vec![],
+    };
+    let fallback: &[&str] = match kind {
+        FileKind::Folder => &["folder"],
+        FileKind::Image => &["image-x-generic"],
+        FileKind::Video => &["video-x-generic"],
+        FileKind::Audio => &["audio-x-generic"],
+        FileKind::Text | FileKind::Code => &["text-x-generic"],
+        FileKind::Archive => &["package-x-generic", "application-x-archive"],
+        FileKind::Pdf => &["application-pdf"],
+        FileKind::Document => &["x-office-document"],
+        FileKind::Executable => &["application-x-executable", "application-x-executable-script"],
+        FileKind::Other => &["application-octet-stream", "text-x-generic"],
+    };
+    // "unknown" để cuối cùng
+    names.retain(|n| n != "unknown");
+    names.extend(fallback.iter().map(|s| s.to_string()));
+    names.push("unknown".into());
+    if !key.is_empty() {
+        CACHE.lock().unwrap().get_or_insert_with(HashMap::new).insert(key, names.clone());
+    }
+    names
+}
+
+/// Icon file: theo theme (theo MIME của đuôi file), dự phòng tự vẽ.
+pub fn file(ui: &Ui, rect: Rect, kind: FileKind, ext: &str) {
+    if kind == FileKind::Folder {
+        return folder(ui, rect);
+    }
+    if !paint_theme(ui, rect, &file_icon_names(kind, ext)) {
+        paint_file(ui.painter(), rect, kind, ext, ui.visuals().dark_mode);
+    }
+}
+
 pub fn side_row(ui: &mut Ui, icon: Icon, text: &str, selected: bool, indent: f32) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
+    side_row_custom(ui, text, selected, indent, false, |ui, r| place(ui, r, icon))
+}
+
+/// Hàng sidebar với icon tuỳ ý (`paint_icon` vẽ vào ô 18×18); `pinned` vẽ đinh ghim mờ bên phải.
+pub fn side_row_custom(ui: &mut Ui, text: &str, selected: bool, indent: f32, pinned: bool, paint_icon: impl FnOnce(&Ui, Rect)) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click_and_drag());
     if ui.is_rect_visible(rect) {
         let v = ui.style().interact_selectable(&resp, selected);
         if selected || resp.hovered() {
@@ -445,16 +555,21 @@ pub fn side_row(ui: &mut Ui, icon: Icon, text: &str, selected: bool, indent: f32
             let bar = Rect::from_min_size(pos2(rect.min.x + 1.0, rect.center().y - 8.0), vec2(3.0, 16.0));
             ui.painter().rect_filled(bar, 2.0, ui.visuals().selection.stroke.color);
         }
-        let col = accent_of(icon).unwrap_or(ui.visuals().text_color());
-        let ir = Rect::from_center_size(pos2(rect.min.x + 18.0 + indent, rect.center().y), vec2(16.0, 16.0));
-        paint(ui.painter(), ir, icon, col);
-        ui.painter().text(
-            pos2(ir.max.x + 10.0, rect.center().y),
-            Align2::LEFT_CENTER,
-            text,
+        let ir = Rect::from_center_size(pos2(rect.min.x + 18.0 + indent, rect.center().y), vec2(18.0, 18.0));
+        paint_icon(ui, ir);
+        let right = if pinned { rect.max.x - 26.0 } else { rect.max.x - 6.0 };
+        let text_rect = Rect::from_min_max(pos2(ir.max.x + 10.0, rect.min.y), pos2(right, rect.max.y));
+        let galley = ui.painter().layout(
+            text.to_string(),
             egui::TextStyle::Body.resolve(ui.style()),
             ui.visuals().text_color(),
+            f32::INFINITY,
         );
+        ui.painter().with_clip_rect(text_rect).galley(pos2(text_rect.min.x, rect.center().y - galley.size().y / 2.0), galley, ui.visuals().text_color());
+        if pinned {
+            let pr = Rect::from_center_size(pos2(rect.max.x - 14.0, rect.center().y), vec2(13.0, 13.0));
+            paint(ui.painter(), pr, Icon::Pin, ui.visuals().weak_text_color());
+        }
     }
     resp
 }
