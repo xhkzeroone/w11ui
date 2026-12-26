@@ -93,6 +93,7 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
         let r = CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 };
         if is_active {
             painter.rect_filled(rect, r, ui.visuals().panel_fill);
+            paint_feet(painter, rect, ui.visuals().panel_fill);
         } else if resp.hovered() {
             painter.rect_filled(rect.shrink2(vec2(2.0, 3.0)), 6.0, ui.visuals().widgets.hovered.weak_bg_fill);
         } else if i + 1 != active && i + 1 < tabs.len() {
@@ -206,4 +207,34 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
     }
     let rect = Rect::from_min_max(start, pos2(full.max.x, start.y + h));
     StripOut { events: ev, rect, insert_at }
+}
+
+/// Hai "chân" bo cong ở góc dưới của tab đang chọn (như Windows 11 / Chrome): tab loe ra
+/// nối mềm vào phần nội dung bên dưới.
+fn paint_feet(painter: &egui::Painter, rect: Rect, fill: egui::Color32) {
+    const R: f32 = 7.0;
+    const N: usize = 10;
+    let y = rect.max.y;
+    for (x, dir) in [(rect.min.x, -1.0f32), (rect.max.x, 1.0f32)] {
+        // cung tròn tâm (x + dir*R, y - R), đi từ (x, y - R) xuống (x + dir*R, y)
+        let c = pos2(x + dir * R, y - R);
+        let arc: Vec<egui::Pos2> = (0..=N)
+            .map(|k| {
+                let a = std::f32::consts::FRAC_PI_2 * k as f32 / N as f32;
+                pos2(c.x - dir * R * a.cos(), c.y + R * a.sin())
+            })
+            .collect();
+        // quạt tam giác từ góc (x, y) tới các điểm trên cung
+        let mut mesh = egui::Mesh::default();
+        mesh.colored_vertex(pos2(x, y), fill);
+        for p in &arc {
+            mesh.colored_vertex(*p, fill);
+        }
+        for k in 1..=N as u32 {
+            mesh.add_triangle(0, k, k + 1);
+        }
+        painter.add(egui::Shape::mesh(mesh));
+        // viền mảnh cùng màu dọc cung cho mịn (khử răng cưa)
+        painter.add(egui::Shape::line(arc, Stroke::new(1.0, fill)));
+    }
 }
