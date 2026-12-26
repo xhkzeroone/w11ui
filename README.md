@@ -2,6 +2,12 @@
 
 Windows 11 style UI toolkit for egui/eframe apps on Linux (KDE Plasma first, Wayland).
 
+![Title bar: tabs (`tabs`) and caption buttons that follow the KDE decoration (`chrome`)](docs/screenshots/title-bar.png)
+
+| Windows 11 context menu (`ctxmenu`, `xdg` "Open with") | Apps built on w11ui |
+|---|---|
+| ![Context menu with the icon bar and the Open with submenu](docs/screenshots/context-menu.png) | ![fexplorer](docs/screenshots/fexplorer.png) ![Notepad](docs/screenshots/notepad.png) |
+
 - `style`: Fluent-ish style, system fonts, KDE accent colour.
 - `icons`: hand-drawn vector icons (no emoji font or icon theme needed).
 - `chrome`: client-side window frame: title bar, caption buttons, edge resize, dialog windows.
@@ -14,7 +20,8 @@ Windows 11 style UI toolkit for egui/eframe apps on Linux (KDE Plasma first, Way
 - `textinput`: input methods over text-input-v3 with surrounding text.
 - `i18n`: language selection on top of `rust-i18n`.
 
-Used by [fexplorer](https://github.com/xhkzeroone/fexplorer) (File Explorer and Notepad).
+Used by [fexplorer](https://github.com/xhkzeroone/fexplorer) (File Explorer) and
+[notepad](https://github.com/xhkzeroone/notepad) (Notepad).
 
 ## Usage
 
