@@ -19,6 +19,7 @@ pub mod dnd;
 pub mod dbusmenu;
 pub mod i18n;
 pub mod icons;
+pub mod imgload;
 pub mod style;
 pub mod tabs;
 pub mod xdg;

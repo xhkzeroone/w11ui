@@ -540,7 +540,10 @@ pub fn file(ui: &Ui, rect: Rect, kind: FileKind, ext: &str) {
 }
 
 pub fn side_row(ui: &mut Ui, icon: Icon, text: &str, selected: bool, indent: f32) -> Response {
-    side_row_custom(ui, text, selected, indent, false, |ui, r| place(ui, r, icon))
+    // Icon nét có màu riêng cho từng mục (tự vẽ), không lấy theo icon theme
+    side_row_custom(ui, text, selected, indent, false, |ui, r| {
+        paint(ui.painter(), r.shrink(1.0), icon, accent_of(icon).unwrap_or(ui.visuals().text_color()))
+    })
 }
 
 /// Hàng sidebar với icon tuỳ ý (`paint_icon` vẽ vào ô 18×18); `pinned` vẽ đinh ghim mờ bên phải.
