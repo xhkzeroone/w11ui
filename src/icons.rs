@@ -62,6 +62,14 @@ pub enum Icon {
     Restore,
     /// Đinh ghim (mục được ghim ở sidebar)
     Pin,
+    /// Dấu tích (mục đang chọn trong menu)
+    Check,
+    /// Lưới 4 ô (Mở bằng ứng dụng)
+    Apps,
+    /// Tab mới
+    NewTab,
+    /// Mắt xích (sao chép đường dẫn)
+    Link,
 }
 
 /// Ánh xạ toạ độ chuẩn hoá [0,1]² vào rect.
@@ -259,6 +267,24 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(p, arc(&m, 0.5, 1.05, 0.7, -2.3, -0.84), s);
             line(p, arc(&m, 0.5, -0.05, 0.7, 0.84, 2.3), s);
             p.circle_filled(m.p(0.5, 0.5), m.s(0.15), color);
+        }
+        Icon::Check => {
+            line(p, vec![m.p(0.15, 0.52), m.p(0.4, 0.76), m.p(0.86, 0.26)], s);
+        }
+        Icon::Apps => {
+            for (x, y) in [(0.12, 0.12), (0.56, 0.12), (0.12, 0.56), (0.56, 0.56)] {
+                p.rect_stroke(m.r(x, y, x + 0.32, y + 0.32), m.s(0.06), s, egui::StrokeKind::Middle);
+            }
+        }
+        Icon::NewTab => {
+            p.rect_stroke(m.r(0.1, 0.18, 0.9, 0.84), m.s(0.1), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.1, 0.36), m.p(0.9, 0.36)], s);
+            line(p, vec![m.p(0.5, 0.48), m.p(0.5, 0.74)], s);
+            line(p, vec![m.p(0.37, 0.61), m.p(0.63, 0.61)], s);
+        }
+        Icon::Link => {
+            p.rect_stroke(m.r(0.08, 0.36, 0.56, 0.64), m.s(0.14), s, egui::StrokeKind::Middle);
+            p.rect_stroke(m.r(0.44, 0.36, 0.92, 0.64), m.s(0.14), s, egui::StrokeKind::Middle);
         }
         Icon::Pin => {
             // đinh ghim nghiêng 45°: mũ, thân, mũi kim

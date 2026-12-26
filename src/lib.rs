@@ -15,6 +15,7 @@ rust_i18n::i18n!("locales", fallback = "en");
 
 pub mod appmenu;
 pub mod chrome;
+pub mod ctxmenu;
 pub mod dnd;
 pub mod dbusmenu;
 pub mod i18n;
