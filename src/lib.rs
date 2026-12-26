@@ -9,6 +9,7 @@
 //! - [`dbusmenu`]: global menu cho Plasma (DBusMenu + KWin appmenu), generic theo kiểu action.
 //! - [`dnd`]: kéo-thả trên Wayland: file với app khác, và tab giữa các cửa sổ như Chrome.
 //! - [`xdg`]: MIME, ứng dụng đã cài, "Open with", icon theme.
+//! - [`textinput`]: bộ gõ qua text-input-v3 có surrounding text (Wayland).
 //! - [`i18n`]: chọn ngôn ngữ (dựa trên `rust-i18n`, dùng chung locale với app).
 
 rust_i18n::i18n!("locales", fallback = "en");
@@ -24,6 +25,7 @@ pub mod imgload;
 pub mod style;
 pub mod sysconf;
 pub mod tabs;
+pub mod textinput;
 pub mod xdg;
 
 pub use dbusmenu::{GlobalMenu, MenuItem, MenuStatus};

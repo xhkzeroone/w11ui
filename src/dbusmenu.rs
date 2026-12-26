@@ -218,11 +218,16 @@ struct MenuIface {
     shared: Arc<Mutex<Shared>>,
     tx: Sender<u32>,
     ctx: egui::Context,
+    /// Có ai (widget Global Menu) đã đọc menu chưa.
+    seen: Arc<std::sync::atomic::AtomicBool>,
 }
 
 #[zbus::interface(name = "com.canonical.dbusmenu")]
 impl MenuIface {
     fn get_layout(&self, parent_id: i32, recursion_depth: i32, property_names: Vec<String>) -> (u32, Layout) {
+        if !self.seen.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            self.ctx.request_repaint();
+        }
         let s = self.shared.lock().unwrap();
         (s.revision, layout_of(&s.built, parent_id, recursion_depth, &property_names))
     }
@@ -301,6 +306,7 @@ pub struct GlobalMenu<A> {
     table: Vec<A>,
     reg: Option<appmenu::Registration>,
     status: MenuStatus,
+    seen: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl<A: Clone> GlobalMenu<A> {
@@ -311,7 +317,8 @@ impl<A: Clone> GlobalMenu<A> {
             revision: 1,
         }));
         let (tx, rx) = std::sync::mpsc::channel();
-        let iface = MenuIface { shared: shared.clone(), tx, ctx: ctx.clone() };
+        let seen = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let iface = MenuIface { shared: shared.clone(), tx, ctx: ctx.clone(), seen: seen.clone() };
         let (ready_tx, ready_rx) = std::sync::mpsc::channel();
         std::thread::Builder::new()
             .name("dbusmenu".into())
@@ -340,7 +347,7 @@ impl<A: Clone> GlobalMenu<A> {
             })
             .map_err(|e| e.to_string())?;
         let conn = ready_rx.recv().map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
-        Ok(GlobalMenu { conn, shared, rx, table: vec![], reg: None, status: MenuStatus::Pending })
+        Ok(GlobalMenu { conn, shared, rx, table: vec![], reg: None, status: MenuStatus::Pending, seen })
     }
 
     /// Gắn menu vào cửa sổ. Gọi được mỗi khung hình; chỉ chạy lần đầu.
@@ -364,6 +371,12 @@ impl<A: Clone> GlobalMenu<A> {
 
     pub fn status(&self) -> &MenuStatus {
         &self.status
+    }
+
+    /// Menu đang hiện ở ngoài: đã gắn vào cửa sổ VÀ có widget Global Menu đã đọc nó
+    /// (gắn được thôi chưa đủ: panel có thể không có widget). App có thể ẩn thanh menu riêng.
+    pub fn is_shown(&self) -> bool {
+        matches!(self.status, MenuStatus::Wayland | MenuStatus::X11) && self.seen.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Thay toàn bộ menu (các mục cấp cao nhất). Chỉ phát `LayoutUpdated` khi có thay đổi.

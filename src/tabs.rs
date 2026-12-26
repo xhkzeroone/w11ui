@@ -18,6 +18,9 @@ pub struct Tab<'a> {
     pub title: &'a str,
     pub tooltip: Option<&'a str>,
     pub icon: TabIcon,
+    /// Có thay đổi chưa lưu: vẽ dấu chấm thay cho nút đóng (rê chuột vào thì hiện nút đóng),
+    /// như Notepad của Windows 11.
+    pub modified: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,7 +132,10 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
         painter.with_clip_rect(text_rect).galley(pos2(text_rect.min.x, gy), galley, col);
 
         let cresp = ui.interact(close_rect, ui.scope_id().with(("w11ui_tab_close", i)), Sense::click());
-        if closable && (is_active || resp.hovered() || cresp.hovered()) {
+        let hot = resp.hovered() || cresp.hovered();
+        if tab.modified && !(closable && hot) {
+            ui.painter().circle_filled(close_rect.center(), 3.5, ui.visuals().text_color());
+        } else if closable && (is_active || hot) {
             if cresp.hovered() {
                 ui.painter().rect_filled(close_rect, 4.0, ui.visuals().widgets.hovered.weak_bg_fill);
             }
