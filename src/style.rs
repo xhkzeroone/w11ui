@@ -28,6 +28,10 @@ impl Default for Options {
 pub fn install(ctx: &egui::Context, opts: &Options) {
     if opts.system_fonts {
         install_system_fonts(ctx);
+    } else {
+        let mut fonts = egui::FontDefinitions::default();
+        add_bold_fallback(&mut fonts);
+        ctx.set_fonts(fonts);
     }
     let accent = opts.accent.or_else(kde_accent);
     let body = opts.body_size;
@@ -122,11 +126,29 @@ fn install_system_fonts(ctx: &egui::Context) {
     for (name, pat, fam) in [
         ("sys-sans", "sans-serif", egui::FontFamily::Proportional),
         ("sys-mono", "monospace", egui::FontFamily::Monospace),
+        ("sys-sans-bold", "sans-serif:bold", bold()),
     ] {
         if let Some(bytes) = find(pat).and_then(|p| fs::read(p).ok()) {
             fonts.font_data.insert(name.into(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
             fonts.families.entry(fam).or_default().insert(0, name.into());
         }
     }
+    add_bold_fallback(&mut fonts);
     ctx.set_fonts(fonts);
+}
+
+/// Họ font đậm (`FontFamily::Name("bold")`), luôn có sau [`install`]: font sans đậm của hệ thống,
+/// rơi về font thường nếu không tìm thấy.
+pub fn bold() -> egui::FontFamily {
+    egui::FontFamily::Name("bold".into())
+}
+
+fn add_bold_fallback(fonts: &mut egui::FontDefinitions) {
+    let prop = fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default();
+    let fam = fonts.families.entry(bold()).or_default();
+    for f in prop {
+        if !fam.contains(&f) {
+            fam.push(f);
+        }
+    }
 }
