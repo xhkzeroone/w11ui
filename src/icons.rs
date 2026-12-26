@@ -338,6 +338,63 @@ pub fn paint_folder(p: &Painter, rect: Rect) {
     p.line_segment([m.p(0.08, 0.375), m.p(0.92, 0.375)], Stroke::new(m.s(0.02).max(0.6), Color32::from_rgb(0xFF, 0xE0, 0x8A)));
 }
 
+/// Loại ổ đĩa cho [`paint_drive`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DriveKind {
+    /// Ổ cứng / phân vùng thường
+    Disk,
+    /// Ổ chứa hệ điều hành (có dải màu nhấn)
+    System,
+    /// USB, thẻ nhớ
+    Usb,
+}
+
+/// Icon ổ đĩa nhiều màu kiểu Windows 11 (tự vẽ, không theo icon theme).
+pub fn paint_drive(p: &Painter, rect: Rect, kind: DriveKind) {
+    let rect = fit_square(rect);
+    let m = M(rect);
+    let cr = |v: f32| CornerRadius::same(m.s(v).round().max(1.0) as u8);
+    match kind {
+        DriveKind::Disk | DriveKind::System => {
+            // thân ổ: mặt trên sáng, mặt trước tối hơn, viền mảnh
+            let body = m.r(0.04, 0.22, 0.96, 0.80);
+            p.rect_filled(body.translate(vec2(0.0, m.s(0.03))), cr(0.09), Color32::from_black_alpha(40)); // bóng
+            p.rect_filled(body, cr(0.09), Color32::from_rgb(0x8C, 0x96, 0xA1));
+            let top = m.r(0.04, 0.22, 0.96, 0.60);
+            p.rect_filled(top, cr(0.09), Color32::from_rgb(0xE4, 0xE8, 0xEC));
+            // vệt sáng mép trên
+            p.line_segment([m.p(0.13, 0.25), m.p(0.87, 0.25)], Stroke::new(m.s(0.02).max(0.6), Color32::WHITE));
+            // mặt trước: khe và đèn
+            let front = m.r(0.04, 0.58, 0.96, 0.80);
+            p.rect_filled(front, CornerRadius { nw: 0, ne: 0, sw: cr(0.09).sw, se: cr(0.09).se }, Color32::from_rgb(0x6F, 0x7A, 0x86));
+            p.line_segment([m.p(0.14, 0.69), m.p(0.60, 0.69)], Stroke::new(m.s(0.025).max(0.8), Color32::from_rgb(0x55, 0x5F, 0x6A)));
+            p.circle_filled(m.p(0.82, 0.69), m.s(0.045).max(1.2), Color32::from_rgb(0x3D, 0xD6, 0x8C));
+            p.rect_stroke(body, cr(0.09), Stroke::new(m.s(0.015).max(0.5), Color32::from_rgb(0x5C, 0x66, 0x71)), egui::StrokeKind::Inside);
+            if kind == DriveKind::System {
+                // ổ hệ thống: dải màu nhấn trên mặt trên
+                p.rect_filled(m.r(0.14, 0.33, 0.50, 0.47), cr(0.03), Color32::from_rgb(0x1E, 0x88, 0xE5));
+                p.rect_filled(m.r(0.14, 0.33, 0.27, 0.47), cr(0.03), Color32::from_rgb(0x64, 0xB5, 0xF6));
+            }
+        }
+        DriveKind::Usb => {
+            // USB nằm ngang: đầu cắm kim loại bên trái, thân tối, nắp nhấn màu bên phải
+            p.rect_filled(m.r(0.08, 0.36, 0.94, 0.70).translate(vec2(0.0, m.s(0.03))), cr(0.08), Color32::from_black_alpha(40));
+            let plug = m.r(0.06, 0.41, 0.32, 0.65);
+            p.rect_filled(plug, cr(0.02), Color32::from_rgb(0xC9, 0xCF, 0xD6));
+            p.rect_stroke(plug, cr(0.02), Stroke::new(m.s(0.012).max(0.5), Color32::from_rgb(0x8A, 0x93, 0x9C)), egui::StrokeKind::Inside);
+            for x in [0.13, 0.22] {
+                p.rect_filled(m.r(x, 0.47, x + 0.05, 0.52), CornerRadius::ZERO, Color32::from_rgb(0x55, 0x5F, 0x6A));
+            }
+            let body = m.r(0.30, 0.34, 0.94, 0.72);
+            p.rect_filled(body, cr(0.08), Color32::from_rgb(0x46, 0x50, 0x5B));
+            p.rect_filled(m.r(0.30, 0.34, 0.94, 0.52), cr(0.08), Color32::from_rgb(0x5D, 0x68, 0x74));
+            p.line_segment([m.p(0.36, 0.365), m.p(0.88, 0.365)], Stroke::new(m.s(0.018).max(0.5), Color32::from_rgb(0x8A, 0x95, 0xA1)));
+            p.rect_filled(m.r(0.80, 0.34, 0.94, 0.72), CornerRadius { nw: 0, sw: 0, ne: cr(0.08).ne, se: cr(0.08).se }, Color32::from_rgb(0xF5, 0x7C, 0x3A));
+            p.circle_filled(m.p(0.70, 0.53), m.s(0.035).max(1.2), Color32::from_rgb(0x3D, 0xD6, 0x8C));
+        }
+    }
+}
+
 fn fit_square(rect: Rect) -> Rect {
     let s = rect.width().min(rect.height());
     Rect::from_center_size(rect.center(), vec2(s, s))
