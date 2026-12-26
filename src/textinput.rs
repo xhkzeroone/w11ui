@@ -13,7 +13,9 @@
 //! // raw_input_hook:
 //! ti.inject(raw);
 //! // cuối ui(), sau khi đã vẽ TextEdit đang có focus:
-//! ti.update(ctx, Some(Surrounding::new(&text, cursor_range)));
+//! ti.update(ctx, Some(Surrounding::new(&text, cursor, anchor)), multiline);
+//! // hoặc, với ô nhập vẽ sâu trong UI: sau `TextEdit::show` gọi `textinput::field(ui, &out, &text)`,
+//! // rồi cuối ui(): `ti.update(ctx, textinput::take_field(ctx), false)`.
 //! ```
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -307,6 +309,7 @@ impl TextInput {
             .map_err(|e| e.to_string())?;
         // Preedit do module này vẽ (theo hint của bộ gõ), không dùng gạch chân mặc định của egui
         plain_preedit(ctx);
+        ctx.data_mut(|d| d.insert_temp(shared_id(), Shared { current: current.clone(), version }));
         Ok(TextInput { conn, ti, rx, sent, focused, preediting, state: Sent::default(), version, current, by_ime: false, multiline: false })
     }
 
@@ -412,48 +415,99 @@ impl TextInput {
     ///   đoạn không có hint thì để nguyên như chữ thường.
     /// - bản 1 (không có cách báo kiểu hiển thị): gạch chân cả preedit như thường lệ.
     pub fn paint_preedit(&self, ui: &egui::Ui, out: &egui::text_edit::TextEditOutput) {
-        let Some(p) = self.preedit() else { return };
-        let Some(range) = out.cursor_range else { return };
-        let n = p.text.chars().count();
-        let (a, b) = (range.primary.index.0.min(range.secondary.index.0), range.primary.index.0.max(range.secondary.index.0));
-        // egui đặt vùng chọn đúng bằng preedit trong lúc soạn; khác thì không vẽ
-        if n == 0 || b - a != n {
-            return;
+        if let Some(p) = self.preedit() {
+            paint(ui, out, &p, self.version);
         }
-        let v = ui.visuals();
-        let text = v.text_color();
-        let weak = v.weak_text_color();
-        let red = Color32::from_rgb(0xE0, 0x40, 0x40);
-        let segments: Vec<(std::ops::Range<usize>, Hint)> = if self.version >= 2 { p.hints.clone() } else { vec![(0..n, Hint::Whole)] };
-        let painter = ui.painter_at(out.text_clip_rect);
-        for (r, hint) in segments {
-            for row in row_spans(&out.galley, a + r.start, a + r.end.min(n)) {
-                let row = row.translate(out.galley_pos.to_vec2() - vec2(out.galley.rect.left(), 0.0));
-                let y = row.max.y - 1.0;
-                let line = |w: f32, c: Color32| {
-                    painter.hline(row.x_range(), y, Stroke::new(w, c));
-                };
-                match hint {
-                    Hint::Whole => line(1.0, text),
-                    Hint::Selection => {
-                        painter.rect_filled(row, 2.0, v.selection.bg_fill);
-                        line(2.0, v.selection.stroke.color);
-                    }
-                    Hint::Prediction => line(1.0, weak.gamma_multiply(0.7)),
-                    Hint::Prefix | Hint::Suffix => line(1.0, weak),
-                    Hint::SpellingError => {
-                        let mut pts = vec![];
-                        let mut x = row.min.x;
-                        let mut up = true;
-                        while x <= row.max.x {
-                            pts.push(pos2(x, if up { y - 1.5 } else { y + 0.5 }));
-                            x += 2.0;
-                            up = !up;
-                        }
-                        painter.add(egui::Shape::line(pts, Stroke::new(1.0, red)));
-                    }
-                    Hint::ComposeError => line(1.5, red),
+    }
+}
+
+/// Dữ liệu dùng chung qua `egui::Context` để [`field`] chạy được ở bất kỳ đâu trong `ui()`.
+#[derive(Clone)]
+struct Shared {
+    current: Arc<Mutex<Option<Preedit>>>,
+    version: u32,
+}
+
+fn shared_id() -> egui::Id {
+    egui::Id::unique("w11ui-textinput-shared")
+}
+
+fn field_id() -> egui::Id {
+    egui::Id::unique("w11ui-textinput-field")
+}
+
+/// Cho các ô nhập vẽ ở sâu trong UI (không cầm được [`TextInput`]): gọi ngay sau
+/// `TextEdit::show(ui)` với chữ của ô. Nếu ô có focus thì vẽ preedit theo hint của bộ gõ và
+/// nhớ chữ quanh con trỏ cho [`take_field`]. Không có [`TextInput`] (X11…) thì không làm gì
+/// ngoài việc nhớ chữ.
+pub fn field(ui: &egui::Ui, out: &egui::text_edit::TextEditOutput, text: &str) {
+    if !out.response.has_focus() {
+        return;
+    }
+    let ctx = ui.ctx();
+    if let Some(r) = out.cursor_range {
+        let s = Surrounding::new(text, r.primary.index.0, r.secondary.index.0);
+        ctx.data_mut(|d| d.insert_temp(field_id(), s));
+    }
+    if let Some(sh) = ctx.data(|d| d.get_temp::<Shared>(shared_id())) {
+        let p = sh.current.lock().unwrap().clone();
+        if let Some(p) = p {
+            paint(ui, out, &p, sh.version);
+        }
+    }
+}
+
+/// Chữ quanh con trỏ mà [`field`] ghi trong khung hình này (rồi xoá đi), để đưa vào
+/// [`TextInput::update`].
+pub fn take_field(ctx: &egui::Context) -> Option<Surrounding> {
+    ctx.data_mut(|d| {
+        let s = d.get_temp::<Surrounding>(field_id());
+        d.remove::<Surrounding>(field_id());
+        s
+    })
+}
+
+fn paint(ui: &egui::Ui, out: &egui::text_edit::TextEditOutput, p: &Preedit, version: u32) {
+    let Some(range) = out.cursor_range else { return };
+    let n = p.text.chars().count();
+    let (a, b) = (range.primary.index.0.min(range.secondary.index.0), range.primary.index.0.max(range.secondary.index.0));
+    // egui đặt vùng chọn đúng bằng preedit trong lúc soạn; khác thì không vẽ
+    if n == 0 || b - a != n {
+        return;
+    }
+    let v = ui.visuals();
+    let text = v.text_color();
+    let weak = v.weak_text_color();
+    let red = Color32::from_rgb(0xE0, 0x40, 0x40);
+    let segments: Vec<(std::ops::Range<usize>, Hint)> = if version >= 2 { p.hints.clone() } else { vec![(0..n, Hint::Whole)] };
+    let painter = ui.painter_at(out.text_clip_rect);
+    for (r, hint) in segments {
+        for row in row_spans(&out.galley, a + r.start, a + r.end.min(n)) {
+            let row = row.translate(out.galley_pos.to_vec2() - vec2(out.galley.rect.left(), 0.0));
+            let y = row.max.y - 1.0;
+            let line = |w: f32, c: Color32| {
+                painter.hline(row.x_range(), y, Stroke::new(w, c));
+            };
+            match hint {
+                Hint::Whole => line(1.0, text),
+                Hint::Selection => {
+                    painter.rect_filled(row, 2.0, v.selection.bg_fill);
+                    line(2.0, v.selection.stroke.color);
                 }
+                Hint::Prediction => line(1.0, weak.gamma_multiply(0.7)),
+                Hint::Prefix | Hint::Suffix => line(1.0, weak),
+                Hint::SpellingError => {
+                    let mut pts = vec![];
+                    let mut x = row.min.x;
+                    let mut up = true;
+                    while x <= row.max.x {
+                        pts.push(pos2(x, if up { y - 1.5 } else { y + 0.5 }));
+                        x += 2.0;
+                        up = !up;
+                    }
+                    painter.add(egui::Shape::line(pts, Stroke::new(1.0, red)));
+                }
+                Hint::ComposeError => line(1.5, red),
             }
         }
     }
