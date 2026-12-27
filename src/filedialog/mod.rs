@@ -19,7 +19,7 @@
 //! ```
 //! Hoặc vẽ vào cả một cửa sổ có sẵn bằng [`FileDialog::ui`] (backend portal `wfiledialog`).
 
-mod fsys;
+pub(crate) mod fsys;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};

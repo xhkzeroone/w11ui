@@ -10,6 +10,7 @@
 //! - [`dnd`]: kéo-thả trên Wayland: file với app khác, và tab giữa các cửa sổ như Chrome.
 //! - [`tabdrag`]: kéo tab ra / gộp tab vào giữa các cửa sổ của cùng app (dựa trên [`dnd`]).
 //! - [`xdg`]: MIME, ứng dụng đã cài, "Open with", icon theme.
+//! - [`filechooser`]: hỏi tệp qua xdg-desktop-portal (mọi desktop), không có portal thì dùng [`filedialog`].
 //! - [`filedialog`]: hộp thoại Mở / Lưu / Chọn thư mục kiểu Windows 11.
 //! - [`foreign`]: đặt cửa sổ làm con của cửa sổ app khác (xdg-foreign, Wayland).
 //! - [`textinput`]: bộ gõ qua text-input-v3 có surrounding text (Wayland).
@@ -23,6 +24,7 @@ pub mod chrome;
 pub mod ctxmenu;
 pub mod dnd;
 pub mod dbusmenu;
+pub mod filechooser;
 pub mod filedialog;
 pub mod foreign;
 pub mod i18n;

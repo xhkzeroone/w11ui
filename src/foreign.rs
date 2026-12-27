@@ -98,3 +98,119 @@ pub fn set_parent(frame: &eframe::Frame, handle: &str) -> Result<Parent, String>
     }
     Ok(Parent { conn, _queue: queue, importer, imported })
 }
+
+// ---------------------------------------------------------------------------------------------
+// Export: đưa cửa sổ của ta cho app khác (vd. portal) làm cha của hộp thoại nó mở.
+
+use wayland_protocols::xdg::foreign::zv2::client::{
+    zxdg_exported_v2::{self, ZxdgExportedV2},
+    zxdg_exporter_v2::ZxdgExporterV2,
+};
+
+#[derive(Default)]
+struct ExpState {
+    exporter: Option<(u32, u32)>,
+    handle: Option<String>,
+}
+
+impl Dispatch<wl_registry::WlRegistry, ()> for ExpState {
+    fn event(st: &mut Self, _: &wl_registry::WlRegistry, ev: wl_registry::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        if let wl_registry::Event::Global { name, interface, version } = ev {
+            if interface == "zxdg_exporter_v2" {
+                st.exporter = Some((name, version));
+            }
+        }
+    }
+}
+impl Dispatch<ZxdgExporterV2, ()> for ExpState {
+    fn event(_: &mut Self, _: &ZxdgExporterV2, _: <ZxdgExporterV2 as Proxy>::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+}
+impl Dispatch<ZxdgExportedV2, ()> for ExpState {
+    fn event(st: &mut Self, _: &ZxdgExportedV2, ev: zxdg_exported_v2::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        if let zxdg_exported_v2::Event::Handle { handle } = ev {
+            st.handle = Some(handle);
+        }
+    }
+}
+
+/// Cửa sổ đang được export; handle hết hiệu lực khi huỷ (giữ sống tới khi hộp thoại đóng).
+pub struct Exported {
+    conn: Connection,
+    _queue: EventQueue<ExpState>,
+    exporter: ZxdgExporterV2,
+    exported: ZxdgExportedV2,
+    /// Handle xdg-foreign (chưa có tiền tố `wayland:`).
+    pub handle: String,
+}
+
+impl Drop for Exported {
+    fn drop(&mut self) {
+        self.exported.destroy();
+        self.exporter.destroy();
+        let _ = self.conn.flush();
+    }
+}
+
+/// Handle cửa sổ chính của app (lấy từ `frame` mỗi khung hình, giữ trong state của app) để
+/// mở hộp thoại của app khác làm con của nó mà không cần truyền `frame` đi khắp nơi.
+#[derive(Clone, Copy, Debug)]
+pub struct WindowRef {
+    window: RawWindowHandle,
+    display: RawDisplayHandle,
+}
+
+impl WindowRef {
+    pub fn from_frame(frame: &eframe::Frame) -> Option<Self> {
+        Some(Self {
+            window: frame.window_handle().ok()?.as_raw(),
+            display: frame.display_handle().ok()?.as_raw(),
+        })
+    }
+}
+
+/// Export cửa sổ chính của `frame` (xdg-foreign v2) để app khác đặt cửa sổ của nó làm con.
+pub fn export(frame: &eframe::Frame) -> Result<Exported, String> {
+    export_ref(&WindowRef::from_frame(frame).ok_or("no window handle")?)
+}
+
+fn export_ref(win: &WindowRef) -> Result<Exported, String> {
+    let (RawWindowHandle::Wayland(w), RawDisplayHandle::Wayland(d)) = (win.window, win.display) else {
+        return Err("xdg-foreign: not a Wayland window".into());
+    };
+    // SAFETY: như set_parent; WindowRef lấy trong khung hình hiện tại, cửa sổ còn sống.
+    let backend = unsafe { wayland_client::backend::Backend::from_foreign_display(d.display.as_ptr().cast()) };
+    let conn = Connection::from_backend(backend);
+    let mut queue: EventQueue<ExpState> = conn.new_event_queue();
+    let qh = queue.handle();
+    let registry = conn.display().get_registry(&qh, ());
+    let mut st = ExpState::default();
+    queue.roundtrip(&mut st).map_err(|e| e.to_string())?;
+    let (name, version) = st.exporter.ok_or("compositor has no zxdg_exporter_v2")?;
+    let exporter: ZxdgExporterV2 = registry.bind(name, version.min(1), &qh, ());
+    // SAFETY: wl_surface hợp lệ của cửa sổ chính.
+    let sid = unsafe { ObjectId::from_ptr(WlSurface::interface(), w.surface.as_ptr().cast()) }.map_err(|e| e.to_string())?;
+    let surface = WlSurface::from_id(&conn, sid).map_err(|e| e.to_string())?;
+    let exported = exporter.export_toplevel(&surface, &qh, ());
+    queue.roundtrip(&mut st).map_err(|e| e.to_string())?;
+    let Some(handle) = st.handle.take() else {
+        exported.destroy();
+        exporter.destroy();
+        let _ = conn.flush();
+        return Err("xdg-foreign: no handle".into());
+    };
+    Ok(Exported { conn, _queue: queue, exporter, exported, handle })
+}
+
+/// Chuỗi `parent_window` cho xdg-desktop-portal: `wayland:HANDLE` (kèm [`Exported`] phải giữ
+/// sống), `x11:XID`, hoặc rỗng nếu không lấy được.
+pub fn portal_parent(win: &WindowRef) -> (String, Option<Exported>) {
+    match win.window {
+        RawWindowHandle::Xlib(x) => return (format!("x11:{:x}", x.window), None),
+        RawWindowHandle::Xcb(x) => return (format!("x11:{:x}", x.window.get()), None),
+        _ => {}
+    }
+    match export_ref(win) {
+        Ok(e) => (format!("wayland:{}", e.handle), Some(e)),
+        Err(_) => (String::new(), None),
+    }
+}
