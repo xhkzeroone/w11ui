@@ -3,14 +3,14 @@
 //! Trình tải mặc định của egui_extras nạp ảnh nguyên cỡ: ảnh panorama 19000 px vượt giới hạn
 //! texture của GPU (thường 8192) và làm app crash; trăm thumbnail ảnh 24 MP cũng ngốn hàng GB.
 //! Trình này giải mã ở luồng nền và thu nhỏ theo cỡ cần vẽ (bậc 256…4096 px).
-//! SVG, GIF động và mọi URI khác vẫn để trình tải của egui_extras lo.
+//! GIF và WebP động chỉ lấy khung hình đầu. SVG và mọi URI khác vẫn để trình tải của egui_extras lo.
 
 use egui::load::{ImageLoadResult, ImageLoader, ImagePoll, LoadError, SizeHint, SizedTexture, TextureLoadResult, TextureLoader, TexturePoll};
 use egui::{ColorImage, Context, TextureHandle, TextureOptions, Vec2};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-const RASTER: &[&str] = &["png", "jpg", "jpeg", "jfif", "webp", "bmp", "ico", "tif", "tiff"];
+const RASTER: &[&str] = &["png", "jpg", "jpeg", "jfif", "webp", "gif", "bmp", "ico", "tif", "tiff"];
 /// Video: thumbnail là một khung hình (ffmpegthumbnailer, không có thì ffmpeg), tối đa 512 px.
 const VIDEO: &[&str] = &["mp4", "mkv", "webm", "avi", "mov", "wmv", "flv", "m4v", "mpg", "mpeg", "ts", "3gp", "ogv"];
 const VIDEO_MAX: u32 = 512;
@@ -35,6 +35,11 @@ pub fn install(ctx: &Context) {
 
 fn raster_path(uri: &str) -> Option<&str> {
     let path = uri.strip_prefix("file://")?;
+    // egui gắn số khung hình vào URI của GIF/WebP ("…/a.gif#0"): thumbnail lấy khung đầu
+    let path = match path.rsplit_once('#') {
+        Some((p, n)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => p,
+        _ => path,
+    };
     let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
     (RASTER.contains(&ext.as_str()) || VIDEO.contains(&ext.as_str())).then_some(path)
 }
