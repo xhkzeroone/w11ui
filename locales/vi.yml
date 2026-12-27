@@ -5,3 +5,62 @@ w11ui:
   close: Đóng
   new_tab: Thẻ mới
   close_tab: Đóng thẻ
+  fd:
+    title_open: Mở
+    title_save: Lưu thành
+    title_folder: Chọn thư mục
+    open: Mở
+    save: Lưu
+    select_folder: Chọn thư mục
+    cancel: Hủy
+    ok: OK
+    "yes": "Có"
+    "no": "Không"
+    file_name: "Tên tệp:"
+    folder: "Thư mục:"
+    save_as_type: "Lưu dưới dạng:"
+    back: Quay lại
+    forward: Tiến tới
+    up: Lên thư mục cha
+    refresh: Làm mới
+    search_in: "Tìm trong %{name}"
+    new_folder: Thư mục mới
+    new_folder_name: Thư mục mới
+    view: Xem
+    details: Chi tiết
+    medium_icons: Biểu tượng vừa
+    large_icons: Biểu tượng lớn
+    sort_by: Sắp xếp theo
+    show_hidden: Hiện mục ẩn
+    col_name: Tên
+    col_modified: Ngày sửa đổi
+    col_type: Kiểu
+    col_size: Kích thước
+    type_folder: Thư mục tệp
+    type_file: Tệp
+    type_ext: "Tệp %{ext}"
+    home: Trang chủ
+    desktop: Màn hình nền
+    documents: Tài liệu
+    downloads: Tải xuống
+    pictures: Ảnh
+    music: Nhạc
+    videos: Video
+    this_pc: PC này
+    system_drive: Ổ đĩa cục bộ
+    folders: Thư mục
+    drives: Thiết bị và ổ đĩa
+    free_of: "Trống %{free} trên %{total}"
+    empty: Thư mục này trống.
+    no_match: Không có mục nào khớp với tìm kiếm của bạn.
+    replace_one: "%{name} đã tồn tại.\nBạn có muốn thay thế không?"
+    replace_many: "Các tệp này đã tồn tại:\n%{names}\nBạn có muốn thay thế chúng không?"
+    not_found: "%{name}\nKhông tìm thấy tệp.\nHãy kiểm tra tên tệp rồi thử lại."
+    folder_not_found: "%{name}\nKhông tìm thấy thư mục.\nHãy kiểm tra tên rồi thử lại."
+    not_a_folder: "%{name} không phải là thư mục."
+    path_not_found: "Thư mục %{path} không tồn tại."
+    invalid_name: "Tên tệp %{name} không hợp lệ."
+    exists: "%{name} đã tồn tại."
+    cant_open: "Không mở được thư mục này: %{err}"
+    cant_create: "Không tạo được thư mục: %{err}"
+    cant_rename: "Không đổi tên được thư mục: %{err}"

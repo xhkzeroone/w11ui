@@ -17,6 +17,8 @@ Windows 11 style UI toolkit for egui/eframe apps on Linux (KDE Plasma first, Way
 - `dnd`: Wayland drag and drop: files with other apps, tabs between windows.
 - `tabdrag`: Chrome-style tab tear-off and merge between windows of the same app.
 - `xdg`: MIME types, installed applications, "Open with", icon theme.
+- `filedialog`: Windows 11 style Open / Save / Select Folder dialog (used by the `wfiledialog` portal).
+- `foreign`: make a window the child of another app's window (xdg-foreign, Wayland).
 - `textinput`: input methods over text-input-v3 with surrounding text.
 - `instance`: a later run hands its files to the window already open (Unix socket).
 - `i18n`: language selection on top of `rust-i18n`.

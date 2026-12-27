@@ -46,6 +46,46 @@ pub fn data_dirs() -> Vec<PathBuf> {
     v
 }
 
+/// Thư mục người dùng (xdg-user-dirs): `name` là `DESKTOP`, `DOCUMENTS`, `DOWNLOAD`, `PICTURES`,
+/// `MUSIC`, `VIDEOS`, `TEMPLATES` hoặc `PUBLICSHARE`. Đọc `user-dirs.dirs`; không có thì dùng
+/// tên tiếng Anh mặc định trong `$HOME`. Trả `None` nếu thư mục trỏ về chính `$HOME` (nghĩa
+/// là "tắt" theo xdg-user-dirs). Không kiểm tra thư mục có tồn tại hay không.
+pub fn user_dir(name: &str) -> Option<PathBuf> {
+    let home = home();
+    let key = format!("XDG_{name}_DIR");
+    let text = fs::read_to_string(config_home().join("user-dirs.dirs")).unwrap_or_default();
+    for l in text.lines() {
+        let Some((k, v)) = l.trim().split_once('=') else { continue };
+        if k.trim() != key {
+            continue;
+        }
+        let v = v.trim().trim_matches('"');
+        let p = match v.strip_prefix("$HOME") {
+            Some(rest) => home.join(rest.trim_start_matches('/')),
+            None if v.starts_with('/') => PathBuf::from(v),
+            None => continue,
+        };
+        return (p != home).then_some(p);
+    }
+    let default = match name {
+        "DESKTOP" => "Desktop",
+        "DOCUMENTS" => "Documents",
+        "DOWNLOAD" => "Downloads",
+        "PICTURES" => "Pictures",
+        "MUSIC" => "Music",
+        "VIDEOS" => "Videos",
+        "TEMPLATES" => "Templates",
+        "PUBLICSHARE" => "Public",
+        _ => return None,
+    };
+    Some(home.join(default))
+}
+
+/// Thư mục nhà của người dùng (`$HOME`).
+pub fn home_dir() -> PathBuf {
+    home()
+}
+
 // ---------------------------------------------------------------------------------------------
 // MIME detection
 

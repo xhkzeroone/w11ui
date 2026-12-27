@@ -5,3 +5,62 @@ w11ui:
   close: Close
   new_tab: New tab
   close_tab: Close tab
+  fd:
+    title_open: Open
+    title_save: Save As
+    title_folder: Select Folder
+    open: Open
+    save: Save
+    select_folder: Select Folder
+    cancel: Cancel
+    ok: OK
+    "yes": "Yes"
+    "no": "No"
+    file_name: "File name:"
+    folder: "Folder:"
+    save_as_type: "Save as type:"
+    back: Back
+    forward: Forward
+    up: Up to parent folder
+    refresh: Refresh
+    search_in: "Search %{name}"
+    new_folder: New folder
+    new_folder_name: New folder
+    view: View
+    details: Details
+    medium_icons: Medium icons
+    large_icons: Large icons
+    sort_by: Sort by
+    show_hidden: Show hidden items
+    col_name: Name
+    col_modified: Date modified
+    col_type: Type
+    col_size: Size
+    type_folder: File folder
+    type_file: File
+    type_ext: "%{ext} File"
+    home: Home
+    desktop: Desktop
+    documents: Documents
+    downloads: Downloads
+    pictures: Pictures
+    music: Music
+    videos: Videos
+    this_pc: This PC
+    system_drive: Local Disk
+    folders: Folders
+    drives: Devices and drives
+    free_of: "%{free} free of %{total}"
+    empty: This folder is empty.
+    no_match: No items match your search.
+    replace_one: "%{name} already exists.\nDo you want to replace it?"
+    replace_many: "These files already exist:\n%{names}\nDo you want to replace them?"
+    not_found: "%{name}\nFile not found.\nCheck the file name and try again."
+    folder_not_found: "%{name}\nFolder not found.\nCheck the name and try again."
+    not_a_folder: "%{name} is not a folder."
+    path_not_found: "The folder %{path} does not exist."
+    invalid_name: "The file name %{name} is not valid."
+    exists: "%{name} already exists."
+    cant_open: "Can't open this folder: %{err}"
+    cant_create: "Can't create the folder: %{err}"
+    cant_rename: "Can't rename the folder: %{err}"
