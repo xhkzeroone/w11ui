@@ -322,6 +322,136 @@ pub fn accent_of(icon: Icon) -> Option<Color32> {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Icon hai màu như thanh lệnh và menu chuột phải của Windows 11
+
+/// Xanh của icon Fluent (cố định, không theo màu nhấn của app), sáng hơn trên nền tối.
+pub fn tone_blue(dark: bool) -> Color32 {
+    if dark { Color32::from_rgb(0x4C, 0xC2, 0xFF) } else { Color32::from_rgb(0x00, 0x67, 0xC0) }
+}
+
+/// Vàng nâu của bìa kẹp giấy (Dán) và thư mục.
+const TONE_AMBER: Color32 = Color32::from_rgb(0xE0, 0xA3, 0x3A);
+
+/// Icon hai màu như Windows 11: nét chính màu `fg`, phần nhấn màu xanh (hoặc vàng nâu).
+/// Icon không có bản hai màu thì vẽ một màu như [`paint`]. Nút bị tắt nên vẽ bằng [`paint`].
+pub fn paint_color(p: &Painter, rect: Rect, icon: Icon, fg: Color32, dark: bool) {
+    let blue = tone_blue(dark);
+    let m = M(rect);
+    let w = (rect.width() / 12.0).clamp(1.2, 2.2);
+    let s = Stroke::new(w, fg);
+    let sb = Stroke::new(w, blue);
+    let tint = |c: Color32| c.gamma_multiply(if dark { 0.22 } else { 0.16 });
+    match icon {
+        Icon::Cut => {
+            line(p, vec![m.p(0.38, 0.64), m.p(0.75, 0.1)], s);
+            line(p, vec![m.p(0.62, 0.64), m.p(0.25, 0.1)], s);
+            for x in [0.3, 0.7] {
+                p.circle_filled(m.p(x, 0.75), m.s(0.14), tint(blue));
+                p.circle_stroke(m.p(x, 0.75), m.s(0.14), sb);
+            }
+        }
+        Icon::Copy => {
+            line(p, vec![m.p(0.12, 0.32), m.p(0.12, 0.9), m.p(0.66, 0.9)], s);
+            let r = m.r(0.32, 0.1, 0.88, 0.7);
+            p.rect_filled(r, m.s(0.08), tint(blue));
+            p.rect_stroke(r, m.s(0.08), sb, egui::StrokeKind::Middle);
+        }
+        Icon::Paste => {
+            let r = m.r(0.15, 0.15, 0.85, 0.92);
+            p.rect_filled(r, m.s(0.08), tint(TONE_AMBER));
+            p.rect_stroke(r, m.s(0.08), Stroke::new(w, TONE_AMBER), egui::StrokeKind::Middle);
+            p.rect_filled(m.r(0.35, 0.06, 0.65, 0.24), m.s(0.05), fg);
+            line(p, vec![m.p(0.32, 0.5), m.p(0.68, 0.5)], s);
+            line(p, vec![m.p(0.32, 0.7), m.p(0.6, 0.7)], s);
+        }
+        Icon::Rename => {
+            p.rect_stroke(m.r(0.06, 0.3, 0.7, 0.7), m.s(0.06), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.84, 0.12), m.p(0.84, 0.88)], sb);
+            line(p, vec![m.p(0.74, 0.12), m.p(0.94, 0.12)], sb);
+            line(p, vec![m.p(0.74, 0.88), m.p(0.94, 0.88)], sb);
+        }
+        Icon::Delete => {
+            let body = vec![m.p(0.2, 0.22), m.p(0.27, 0.92), m.p(0.73, 0.92), m.p(0.8, 0.22)];
+            poly(p, body.clone(), tint(blue), Stroke::NONE);
+            line(p, body, s);
+            line(p, vec![m.p(0.42, 0.4), m.p(0.43, 0.75)], s);
+            line(p, vec![m.p(0.58, 0.4), m.p(0.57, 0.75)], s);
+            line(p, vec![m.p(0.12, 0.22), m.p(0.88, 0.22)], sb);
+            line(p, vec![m.p(0.38, 0.22), m.p(0.4, 0.1), m.p(0.6, 0.1), m.p(0.62, 0.22)], sb);
+        }
+        Icon::Open => {
+            let page = vec![m.p(0.62, 0.06), m.p(0.2, 0.06), m.p(0.2, 0.94), m.p(0.8, 0.94), m.p(0.8, 0.24)];
+            line(p, page, s);
+            line(p, vec![m.p(0.62, 0.06), m.p(0.8, 0.24)], s);
+            line(p, vec![m.p(0.62, 0.06), m.p(0.62, 0.24), m.p(0.8, 0.24)], s);
+            for y in [0.45, 0.6, 0.75] {
+                line(p, vec![m.p(0.33, y), m.p(0.67, y)], Stroke::new(w * 0.8, blue));
+            }
+        }
+        Icon::Info => {
+            p.circle_filled(m.p(0.5, 0.5), m.s(0.42), tint(blue));
+            p.circle_stroke(m.p(0.5, 0.5), m.s(0.42), sb);
+            p.circle_filled(m.p(0.5, 0.3), m.s(0.06), fg);
+            line(p, vec![m.p(0.5, 0.45), m.p(0.5, 0.75)], s);
+        }
+        Icon::Terminal => {
+            let r = m.r(0.06, 0.14, 0.94, 0.86);
+            p.rect_filled(r, m.s(0.08), tint(fg));
+            p.rect_stroke(r, m.s(0.08), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.22, 0.36), m.p(0.4, 0.5), m.p(0.22, 0.64)], sb);
+            line(p, vec![m.p(0.48, 0.66), m.p(0.74, 0.66)], s);
+        }
+        Icon::Eye => {
+            line(p, arc(&m, 0.5, 1.05, 0.7, -2.3, -0.84), s);
+            line(p, arc(&m, 0.5, -0.05, 0.7, 0.84, 2.3), s);
+            p.circle_filled(m.p(0.5, 0.5), m.s(0.17), blue);
+        }
+        Icon::Apps => {
+            for (i, (x, y)) in [(0.12, 0.12), (0.56, 0.12), (0.12, 0.56), (0.56, 0.56)].into_iter().enumerate() {
+                let r = m.r(x, y, x + 0.32, y + 0.32);
+                if i == 1 {
+                    p.rect_filled(r, m.s(0.06), tint(blue));
+                    p.rect_stroke(r, m.s(0.06), sb, egui::StrokeKind::Middle);
+                } else {
+                    p.rect_stroke(r, m.s(0.06), s, egui::StrokeKind::Middle);
+                }
+            }
+        }
+        Icon::NewTab => {
+            p.rect_stroke(m.r(0.1, 0.18, 0.9, 0.84), m.s(0.1), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.1, 0.36), m.p(0.9, 0.36)], s);
+            line(p, vec![m.p(0.5, 0.48), m.p(0.5, 0.74)], sb);
+            line(p, vec![m.p(0.37, 0.61), m.p(0.63, 0.61)], sb);
+        }
+        Icon::Link => {
+            p.rect_stroke(m.r(0.08, 0.36, 0.56, 0.64), m.s(0.14), s, egui::StrokeKind::Middle);
+            p.rect_stroke(m.r(0.44, 0.36, 0.92, 0.64), m.s(0.14), sb, egui::StrokeKind::Middle);
+        }
+        Icon::Plus => {
+            line(p, vec![m.p(0.5, 0.15), m.p(0.5, 0.85)], sb);
+            line(p, vec![m.p(0.15, 0.5), m.p(0.85, 0.5)], sb);
+        }
+        Icon::NewFolder => {
+            let f = vec![m.p(0.6, 0.85), m.p(0.08, 0.85), m.p(0.08, 0.15), m.p(0.38, 0.15), m.p(0.46, 0.27), m.p(0.92, 0.27), m.p(0.92, 0.5)];
+            line(p, f, Stroke::new(w, TONE_AMBER));
+            line(p, vec![m.p(0.8, 0.6), m.p(0.8, 0.98)], sb);
+            line(p, vec![m.p(0.61, 0.79), m.p(0.99, 0.79)], sb);
+        }
+        Icon::Sort => {
+            line(p, vec![m.p(0.3, 0.85), m.p(0.3, 0.15)], s);
+            line(p, vec![m.p(0.12, 0.33), m.p(0.3, 0.15), m.p(0.48, 0.33)], s);
+            line(p, vec![m.p(0.7, 0.15), m.p(0.7, 0.85)], sb);
+            line(p, vec![m.p(0.52, 0.67), m.p(0.7, 0.85), m.p(0.88, 0.67)], sb);
+        }
+        Icon::PreviewPane => {
+            p.rect_stroke(m.r(0.08, 0.15, 0.92, 0.85), m.s(0.08), s, egui::StrokeKind::Middle);
+            p.rect_filled(m.r(0.6, 0.15, 0.92, 0.85), m.s(0.06), blue);
+        }
+        _ => paint(p, rect, icon, fg),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Icon file kiểu Windows 11
 
 const FOLDER_BACK: Color32 = Color32::from_rgb(0xE0, 0xA8, 0x2E);
@@ -505,8 +635,12 @@ pub fn button(ui: &mut Ui, icon: Icon, tip: &str, active: bool) -> Response {
         if resp.hovered() || active || resp.is_pointer_button_down_on() {
             ui.painter().rect_filled(rect, 5.0, v.weak_bg_fill);
         }
-        let col = if ui.is_enabled() { ui.visuals().text_color() } else { ui.visuals().weak_text_color().gamma_multiply(0.6) };
-        paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), icon, col);
+        let ir = Rect::from_center_size(rect.center(), vec2(16.0, 16.0));
+        if ui.is_enabled() {
+            paint_color(ui.painter(), ir, icon, ui.visuals().text_color(), ui.visuals().dark_mode);
+        } else {
+            paint(ui.painter(), ir, icon, ui.visuals().weak_text_color().gamma_multiply(0.6));
+        }
     }
     resp.on_hover_text(tip)
 }
@@ -524,7 +658,11 @@ pub fn text_button(ui: &mut Ui, icon: Icon, text: &str, dropdown: bool) -> Respo
         }
         let col = if ui.is_enabled() { ui.visuals().text_color() } else { ui.visuals().weak_text_color().gamma_multiply(0.6) };
         let ir = Rect::from_center_size(pos2(rect.min.x + 16.0, rect.center().y), vec2(16.0, 16.0));
-        paint(ui.painter(), ir, icon, col);
+        if ui.is_enabled() {
+            paint_color(ui.painter(), ir, icon, col, ui.visuals().dark_mode);
+        } else {
+            paint(ui.painter(), ir, icon, col);
+        }
         ui.painter().galley(pos2(ir.max.x + 6.0, rect.center().y - galley.size().y / 2.0), galley, col);
         if dropdown {
             let cr = Rect::from_center_size(pos2(rect.max.x - 14.0, rect.center().y), vec2(9.0, 9.0));

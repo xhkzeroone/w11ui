@@ -74,14 +74,21 @@ pub fn row(ui: &mut Ui, paint_icon: Option<&dyn Fn(&Ui, Rect, Color32)>, text: &
     resp
 }
 
-fn line_icon(icon: Icon) -> impl Fn(&Ui, Rect, Color32) {
-    move |ui: &Ui, r: Rect, c: Color32| icons::paint(ui.painter(), r, icon, c)
+/// Icon của mục menu: hai màu như Windows 11 ([`icons::paint_color`]), mục bị tắt thì một màu mờ.
+fn line_icon(icon: Icon, enabled: bool) -> impl Fn(&Ui, Rect, Color32) {
+    move |ui: &Ui, r: Rect, c: Color32| {
+        if enabled {
+            icons::paint_color(ui.painter(), r, icon, c, ui.visuals().dark_mode)
+        } else {
+            icons::paint(ui.painter(), r, icon, c)
+        }
+    }
 }
 
 /// Mục menu có icon nét (hoặc không icon). Bấm thì menu KHÔNG tự đóng: gọi `ui.close()` nếu muốn.
 pub fn item(ui: &mut Ui, icon: Option<Icon>, text: &str, shortcut: &str, enabled: bool) -> Response {
     match icon {
-        Some(i) => row(ui, Some(&line_icon(i)), text, shortcut, enabled, false, false),
+        Some(i) => row(ui, Some(&line_icon(i, enabled)), text, shortcut, enabled, false, false),
         None => row(ui, None, text, shortcut, enabled, false, false),
     }
 }
@@ -93,7 +100,7 @@ pub fn check(ui: &mut Ui, checked: bool, text: &str) -> Response {
 
 /// Mục mở menu con (rê chuột vào là mở, như Windows).
 pub fn submenu<R>(ui: &mut Ui, icon: Option<Icon>, text: &str, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
-    submenu_with(ui, icon.map(|i| Box::new(line_icon(i)) as Box<dyn Fn(&Ui, Rect, Color32)>), text, add)
+    submenu_with(ui, icon.map(|i| Box::new(line_icon(i, true)) as Box<dyn Fn(&Ui, Rect, Color32)>), text, add)
 }
 
 /// Như [`submenu`] nhưng tự vẽ icon.
@@ -132,7 +139,11 @@ pub fn icon_bar(ui: &mut Ui, items: &[(Icon, &str, bool)]) -> Option<usize> {
             ui.painter().rect_filled(r, 4.0, hover_fill(ui));
         }
         let ir = Rect::from_center_size(r.center(), vec2(17.0, 17.0));
-        icons::paint(ui.painter(), ir, *icon, text_color(ui, *enabled));
+        if *enabled {
+            icons::paint_color(ui.painter(), ir, *icon, text_color(ui, true), ui.visuals().dark_mode);
+        } else {
+            icons::paint(ui.painter(), ir, *icon, text_color(ui, false));
+        }
         if resp.clicked() {
             clicked = Some(i);
         }
