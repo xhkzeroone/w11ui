@@ -463,6 +463,49 @@ pub(super) fn pinned() -> Vec<PathBuf> {
     v
 }
 
+/// Ghi tệp qua tệp tạm rồi đổi tên (app khác không bao giờ đọc phải tệp dở).
+fn write_atomic(f: &Path, text: &str) -> io::Result<()> {
+    if let Some(d) = f.parent() {
+        fs::create_dir_all(d)?;
+    }
+    let tmp = f.with_extension("tmp");
+    fs::write(&tmp, text)?;
+    fs::rename(&tmp, f)
+}
+
+fn pins_file() -> PathBuf {
+    crate::xdg::config_home().join("fexplorer/pinned")
+}
+
+/// Ghim thư mục vào Quick access (cuối danh sách của fexplorer).
+pub(super) fn pin(p: &Path) -> io::Result<()> {
+    let f = pins_file();
+    let mut lines: Vec<String> = fs::read_to_string(&f).unwrap_or_default().lines().filter(|l| !l.trim().is_empty()).map(String::from).collect();
+    let s = p.display().to_string();
+    if !lines.contains(&s) {
+        lines.push(s);
+    }
+    write_atomic(&f, &lines.iter().map(|l| format!("{l}\n")).collect::<String>())
+}
+
+/// Bỏ ghim: khỏi danh sách của fexplorer và khỏi bookmark GTK (nếu có ở đó).
+pub(super) fn unpin(p: &Path) -> io::Result<()> {
+    let f = pins_file();
+    if let Ok(t) = fs::read_to_string(&f) {
+        let keep: String = t.lines().filter(|l| !l.trim().is_empty() && Path::new(l) != p).map(|l| format!("{l}\n")).collect();
+        write_atomic(&f, &keep)?;
+    }
+    let b = crate::xdg::config_home().join("gtk-3.0/bookmarks");
+    if let Ok(t) = fs::read_to_string(&b) {
+        let is_p = |l: &str| l.split(' ').next().and_then(|u| u.strip_prefix("file://")).is_some_and(|u| Path::new(&percent_decode(u)) == p);
+        if t.lines().any(is_p) {
+            let keep: String = t.lines().filter(|l| !is_p(l)).map(|l| format!("{l}\n")).collect();
+            write_atomic(&b, &keep)?;
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let digit = |c: u8| (c as char).to_digit(16);
@@ -505,11 +548,7 @@ pub(super) fn save_settings(changes: &[(String, String)]) {
     let mut keys: Vec<&String> = m.keys().collect();
     keys.sort();
     let text: String = keys.iter().map(|k| format!("{k}={}\n", m[*k])).collect();
-    let p = settings_path();
-    if let Some(d) = p.parent() {
-        let _ = fs::create_dir_all(d);
-    }
-    let _ = fs::write(p, text);
+    let _ = write_atomic(&settings_path(), &text);
 }
 
 #[cfg(test)]

@@ -64,3 +64,6 @@ w11ui:
     cant_open: "Không mở được thư mục này: %{err}"
     cant_create: "Không tạo được thư mục: %{err}"
     cant_rename: "Không đổi tên được thư mục: %{err}"
+    pin: Ghim vào menu trái
+    unpin: Bỏ ghim khỏi menu trái
+    cant_pin: "Không ghim được: %{err}"

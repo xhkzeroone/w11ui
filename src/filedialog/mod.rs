@@ -194,6 +194,8 @@ struct NewFolder {
 enum Ev {
     Click(usize, Modifiers),
     Double(usize),
+    /// Ghim (true) / bỏ ghim thư mục ở Quick access.
+    Pin(PathBuf, bool),
 }
 
 /// Hộp thoại chọn tệp. Tạo bằng [`FileDialog::new`] và các hàm builder, rồi gọi [`show`](Self::show)
@@ -237,6 +239,8 @@ pub struct FileDialog {
     sort: SortKey,
     desc: bool,
     hidden: bool,
+    /// Kiểu xem / sắp xếp / tệp ẩn đã ghi vào tệp tuỳ chọn (đổi là ghi ngay).
+    saved_prefs: Option<(View, SortKey, bool, bool)>,
 
     drives: Vec<Drive>,
     pins: Vec<PathBuf>,
@@ -286,6 +290,7 @@ impl FileDialog {
             sort: SortKey::Name,
             desc: false,
             hidden: false,
+            saved_prefs: None,
             drives: vec![],
             pins: vec![],
             specials: vec![],
@@ -326,13 +331,14 @@ impl FileDialog {
         self.choices = c;
         self
     }
-    /// Thư mục mở đầu tiên (mặc định: thư mục dùng lần trước với cùng khoá
-    /// [`remember`](Self::remember), không có thì thư mục nhà).
+    /// Thư mục gợi ý để mở đầu tiên. Như Windows, thư mục dùng lần trước với cùng khoá
+    /// [`remember`](Self::remember) được ưu tiên hơn; không có cả hai thì thư mục nhà. Để mở đúng
+    /// một chỗ (lưu lại tệp đã có), đưa đường dẫn đầy đủ vào [`file_name`](Self::file_name).
     pub fn directory(mut self, p: impl Into<PathBuf>) -> Self {
         self.start_dir = Some(p.into());
         self
     }
-    /// Tên tệp điền sẵn (chế độ Save) hoặc tệp chọn sẵn.
+    /// Tên tệp điền sẵn (chế độ Save) hoặc tệp chọn sẵn. Đường dẫn đầy đủ: mở đúng thư mục đó.
     pub fn file_name(mut self, n: impl Into<String>) -> Self {
         self.name = n.into();
         self
@@ -368,6 +374,25 @@ impl FileDialog {
         match &self.loc {
             Loc::Dir(d) => Some(d),
             Loc::ThisPc => None,
+        }
+    }
+    /// Ghim / bỏ ghim thư mục `p` ở khung trái (như menu chuột phải).
+    pub fn set_pinned(&mut self, p: impl AsRef<Path>, on: bool) {
+        self.ensure_started();
+        self.set_pin(p.as_ref(), on);
+    }
+    /// Thư mục ghim đang hiện ở khung trái (không kể các thư mục đặc biệt).
+    pub fn pinned_folders(&self) -> &[PathBuf] {
+        &self.pins
+    }
+    /// Đổi kiểu xem: `details`, `medium` hoặc `large`.
+    pub fn set_view(&mut self, code: &str) -> bool {
+        match View::from_code(code) {
+            Some(v) => {
+                self.view = v;
+                true
+            }
+            None => false,
         }
     }
     /// Mở thư mục `p`.
@@ -455,7 +480,9 @@ impl FileDialog {
             }
         });
         if out.is_none() && !open {
-            out = Some(Outcome::Cancelled);
+            self.ensure_started();
+            self.cancel();
+            out = self.outcome.take();
         }
         out
     }
@@ -478,7 +505,27 @@ impl FileDialog {
             self.apply(evs);
             self.popups(&ctx);
         }
+        if self.saved_prefs != Some(self.prefs()) {
+            self.save_prefs(vec![]);
+        }
         self.outcome.take()
+    }
+
+    fn prefs(&self) -> (View, SortKey, bool, bool) {
+        (self.view, self.sort, self.desc, self.hidden)
+    }
+
+    /// Ghi kiểu xem, sắp xếp, tệp ẩn (và `more`) vào `~/.config/w11ui/filedialog`.
+    fn save_prefs(&mut self, mut more: Vec<(String, String)>) {
+        let mut ch = vec![
+            ("view".to_string(), self.view.code().to_string()),
+            ("sort".into(), self.sort.code().into()),
+            ("desc".into(), if self.desc { "1" } else { "0" }.into()),
+            ("hidden".into(), if self.hidden { "1" } else { "0" }.into()),
+        ];
+        ch.append(&mut more);
+        fsys::save_settings(&ch);
+        self.saved_prefs = Some(self.prefs());
     }
 
     // --- trạng thái ----------------------------------------------------------------------
@@ -493,6 +540,7 @@ impl FileDialog {
         self.sort = s.get("sort").and_then(|v| SortKey::from_code(v)).unwrap_or(SortKey::Name);
         self.desc = s.get("desc").is_some_and(|v| v == "1");
         self.hidden = s.get("hidden").is_some_and(|v| v == "1");
+        self.saved_prefs = Some(self.prefs());
         self.drives = fsys::drives(&t!("w11ui.fd.system_drive"));
         let home = crate::xdg::home_dir();
         let mut specials = vec![(home.clone(), Icon::Home)];
@@ -509,28 +557,26 @@ impl FileDialog {
             }
         }
         self.specials = specials;
-        self.pins = fsys::pinned().into_iter().filter(|p| !self.specials.iter().any(|(s, _)| s == p)).collect();
+        self.reload_pins();
         if self.filter >= self.filters.len() {
             self.filter = 0;
         }
-        // tên điền sẵn có thể là đường dẫn đầy đủ
+        // tên điền sẵn là đường dẫn đầy đủ (lưu lại một tệp đã có): mở đúng thư mục của nó
+        let mut exact = None;
         if self.name.contains('/') {
             let p = fsys::expand_tilde(&self.name);
             if let (Some(d), Some(n)) = (p.parent(), p.file_name()) {
-                if self.start_dir.is_none() && d.is_dir() {
-                    self.start_dir = Some(d.to_path_buf());
+                if d.is_dir() {
+                    exact = Some(d.to_path_buf());
                 }
                 self.name = n.to_string_lossy().into_owned();
             }
         }
-        let remembered = self.remember.as_ref().and_then(|k| s.get(&format!("dir.{k}"))).map(PathBuf::from);
-        let dir = self
-            .start_dir
-            .take()
-            .map(|d| fsys::normalize(&std::path::absolute(&d).unwrap_or(d)))
-            .filter(|d| d.is_dir())
-            .or(remembered.filter(|d| d.is_dir()))
-            .unwrap_or(home);
+        // như Windows: thư mục dùng lần trước (cùng khoá `remember`) thắng thư mục app gợi ý;
+        // thư mục đó đã mất thì lùi về thư mục cha gần nhất còn tồn tại
+        let remembered = self.remember.as_ref().and_then(|k| s.get(&format!("dir.{k}"))).and_then(|d| nearest_dir(Path::new(d)));
+        let suggested = self.start_dir.take().map(|d| fsys::normalize(&std::path::absolute(&d).unwrap_or(d))).filter(|d| d.is_dir());
+        let dir = exact.or(remembered).or(suggested).unwrap_or(home);
         self.go(Loc::Dir(dir), false);
         // tên điền sẵn trùng một mục: chọn nó (không đổi chữ trong ô)
         if !self.name.is_empty() {
@@ -660,12 +706,25 @@ impl FileDialog {
         }
         self.last_check = now;
         ctx.request_repaint_after(std::time::Duration::from_millis(1600));
+        // thư mục ghim bị xoá / bị gỡ ổ thì ẩn khỏi khung trái (vẫn giữ trong tệp ghim: có lại
+        // thì hiện lại), thư mục mới ghim từ fexplorer thì hiện ra
+        self.reload_pins();
         if let Loc::Dir(d) = &self.loc {
+            if !d.is_dir() {
+                // thư mục đang xem bị xoá: lùi về thư mục cha gần nhất còn tồn tại
+                let up = nearest_dir(d).unwrap_or_else(crate::xdg::home_dir);
+                self.new_folder = None;
+                return self.go(Loc::Dir(up), false);
+            }
             let m = std::fs::metadata(d).and_then(|m| m.modified()).ok();
             if m != self.dir_mtime && self.new_folder.is_none() {
                 self.reload();
             }
         }
+    }
+
+    fn reload_pins(&mut self) {
+        self.pins = fsys::pinned().into_iter().filter(|x| !self.specials.iter().any(|(s, _)| s == x)).collect();
     }
 
     fn pos_of(&self, p: &Path) -> Option<usize> {
@@ -748,6 +807,7 @@ impl FileDialog {
             match ev {
                 Ev::Click(pos, m) => self.click(pos, m),
                 Ev::Double(pos) => self.activate(pos),
+                Ev::Pin(p, on) => self.set_pin(&p, on),
             }
         }
     }
@@ -1001,23 +1061,20 @@ impl FileDialog {
     }
 
     fn finish(&mut self, sel: Option<Selection>) {
-        let mut ch = vec![
-            ("view".to_string(), self.view.code().to_string()),
-            ("sort".into(), self.sort.code().into()),
-            ("desc".into(), if self.desc { "1" } else { "0" }.into()),
-            ("hidden".into(), if self.hidden { "1" } else { "0" }.into()),
-        ];
-        if let (Some(k), Some(sel)) = (&self.remember, &sel) {
-            let dir = match sel.paths.first() {
-                Some(p) if self.mode == Mode::Folder && self.save_files.is_empty() => p.parent().map(Path::to_path_buf).or(Some(p.clone())),
+        let mut ch = vec![];
+        if let Some(k) = &self.remember {
+            let dir = match sel.as_ref().and_then(|s| s.paths.first()) {
+                // chọn thư mục A: lần sau mở thẳng A
+                Some(p) if self.mode == Mode::Folder && self.save_files.is_empty() => Some(p.clone()),
                 Some(p) => p.parent().map(Path::to_path_buf),
-                None => None,
+                // huỷ: nhớ thư mục đang xem
+                None => self.current_dir().map(Path::to_path_buf),
             };
             if let Some(d) = dir {
                 ch.push((format!("dir.{k}"), d.display().to_string()));
             }
         }
-        fsys::save_settings(&ch);
+        self.save_prefs(ch);
         self.popup = None;
         self.outcome = Some(match sel {
             Some(s) => Outcome::Accepted(s),
@@ -1395,6 +1452,7 @@ impl FileDialog {
 
     fn sidebar(&mut self, ui: &mut Ui) {
         let mut go: Option<Loc> = None;
+        let mut pin: Option<(PathBuf, bool)> = None;
         let cur = self.loc.clone();
         egui::Panel::left(self.id.with("side"))
             .resizable(true)
@@ -1420,6 +1478,11 @@ impl FileDialog {
                     for p in &self.pins {
                         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.display().to_string());
                         let resp = icons::side_row_custom(ui, &name, cur == Loc::Dir(p.clone()), 0.0, true, |ui, r| icons::folder(ui, r));
+                        resp.context_menu(|ui| {
+                            if let Some(Ev::Pin(p, on)) = pin_menu(ui, p, true) {
+                                pin = Some((p, on));
+                            }
+                        });
                         if resp.on_hover_text(p.display().to_string()).clicked() {
                             go = Some(Loc::Dir(p.clone()));
                         }
@@ -1436,9 +1499,20 @@ impl FileDialog {
                     }
                 });
             });
+        if let Some((p, on)) = pin {
+            self.set_pin(&p, on);
+        }
         if let Some(l) = go {
             self.go(l, true);
         }
+    }
+
+    /// Ghim / bỏ ghim một thư mục ở Quick access (dùng chung với fexplorer).
+    fn set_pin(&mut self, p: &Path, on: bool) {
+        if let Err(e) = if on { fsys::pin(p) } else { fsys::unpin(p) } {
+            return self.error(t!("w11ui.fd.cant_pin", err = e.to_string()).into_owned());
+        }
+        self.reload_pins();
     }
 
     fn bottom_bar(&mut self, ui: &mut Ui) {
@@ -1644,6 +1718,7 @@ impl FileDialog {
         let (sort, desc) = (self.sort, self.desc);
         let rid = self.id.with("rename");
         let specials = &self.specials;
+        let pins = &self.pins;
         let entries = &self.entries;
         let visible = &self.visible;
         let selected = &self.selected;
@@ -1701,7 +1776,7 @@ impl FileDialog {
                             });
                         }
                     });
-                    item_events(&row.response(), pos, evs);
+                    item_events(&row.response(), pos, evs, e.is_dir.then(|| (e.path.as_path(), pins.contains(&e.path))));
                 });
             });
         if let Some(k) = sort_click {
@@ -1729,7 +1804,7 @@ impl FileDialog {
         let scroll_to = self.scroll_to.take();
         let mut rename_done = None;
         let rid = self.id.with("rename");
-        let (entries, visible, selected, specials) = (&self.entries, &self.visible, &self.selected, &self.specials);
+        let (entries, visible, selected, specials, pins) = (&self.entries, &self.visible, &self.selected, &self.specials, &self.pins);
         let new_folder = &mut self.new_folder;
         let resp = egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(gap, gap);
@@ -1789,7 +1864,7 @@ impl FileDialog {
                             }
                         }
                         let resp = resp.on_hover_text_at_pointer(&e.name);
-                        item_events(&resp, pos, evs);
+                        item_events(&resp, pos, evs, e.is_dir.then(|| (e.path.as_path(), pins.contains(&e.path))));
                     }
                 });
             }
@@ -1870,7 +1945,7 @@ impl FileDialog {
                                     ui.painter().text(pos2(x, rect.center().y), Align2::LEFT_CENTER, &e.name, FontId::proportional(13.0), col);
                                 }
                             }
-                            item_events(&resp.on_hover_text(e.path.display().to_string()), pos, evs);
+                            item_events(&resp.on_hover_text(e.path.display().to_string()), pos, evs, None);
                         }
                     });
                 }
@@ -2015,6 +2090,11 @@ fn sort_label(k: SortKey) -> String {
     .into_owned()
 }
 
+/// `p` nếu còn là thư mục, không thì thư mục cha gần nhất còn tồn tại (trừ `/`).
+fn nearest_dir(p: &Path) -> Option<PathBuf> {
+    p.ancestors().find(|a| a.is_dir()).filter(|a| a.parent().is_some() || p == Path::new("/")).map(Path::to_path_buf)
+}
+
 /// Nút chính (màu nhấn) như nút Open / Save của Windows 11.
 fn primary_button(ui: &mut Ui, text: &str) -> egui::Response {
     let accent = style::accent(ui.visuals());
@@ -2022,12 +2102,34 @@ fn primary_button(ui: &mut Ui, text: &str) -> egui::Response {
     ui.add_sized([104.0, 32.0], egui::Button::new(RichText::new(text).color(fg)).fill(accent).stroke(Stroke::NONE))
 }
 
-fn item_events(resp: &egui::Response, pos: usize, evs: &mut Vec<Ev>) {
+/// Bấm / bấm đúp một mục; `dir`: mục là thư mục (đường dẫn, đang ghim) thì chuột phải có menu ghim.
+fn item_events(resp: &egui::Response, pos: usize, evs: &mut Vec<Ev>, dir: Option<(&Path, bool)>) {
     if resp.double_clicked() {
         evs.push(Ev::Double(pos));
     } else if resp.clicked() {
         evs.push(Ev::Click(pos, resp.ctx.input(|i| i.modifiers)));
     }
+    if let Some((p, pinned)) = dir {
+        if resp.secondary_clicked() && !resp.ctx.input(|i| i.modifiers.any()) {
+            evs.push(Ev::Click(pos, Modifiers::NONE));
+        }
+        resp.context_menu(|ui| {
+            if let Some(ev) = pin_menu(ui, p, pinned) {
+                evs.push(ev);
+            }
+        });
+    }
+}
+
+/// Menu chuột phải của một thư mục: ghim / bỏ ghim ở Quick access.
+fn pin_menu(ui: &mut Ui, p: &Path, pinned: bool) -> Option<Ev> {
+    ctxmenu::begin(ui);
+    let key = if pinned { "w11ui.fd.unpin" } else { "w11ui.fd.pin" };
+    if ctxmenu::item(ui, Some(Icon::Pin), &t!(key), "", true).clicked() {
+        ui.close();
+        return Some(Ev::Pin(p.to_path_buf(), !pinned));
+    }
+    None
 }
 
 fn entry_icon(ui: &Ui, r: Rect, e: &Entry, specials: &[(PathBuf, Icon)]) {

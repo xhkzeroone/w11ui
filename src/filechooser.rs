@@ -158,7 +158,12 @@ impl FileChooser {
             d = d.directory(p);
         }
         if !self.file_name.is_empty() {
-            d = d.file_name(&self.file_name);
+            // lưu lại một tệp đã có: mở đúng thư mục của nó (như current_file của portal)
+            let full = self.directory.as_ref().map(|dir| dir.join(&self.file_name)).filter(|f| self.mode == Mode::Save && f.exists());
+            d = match full {
+                Some(f) => d.file_name(f.to_string_lossy()),
+                None => d.file_name(&self.file_name),
+            };
         }
         if !self.remember.is_empty() {
             d = d.remember(&self.remember);

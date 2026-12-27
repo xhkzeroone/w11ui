@@ -18,7 +18,7 @@ Windows 11 style UI toolkit for egui/eframe apps on Linux (KDE Plasma first, Way
 - `tabdrag`: Chrome-style tab tear-off and merge between windows of the same app.
 - `xdg`: MIME types, installed applications, "Open with", icon theme.
 - `filechooser`: ask for files through xdg-desktop-portal, so apps use the desktop's own dialog (any desktop); without a portal it shows `filedialog` in the app.
-- `filedialog`: Windows 11 style Open / Save / Select Folder dialog (used by the `wfiledialog` portal).
+- `filedialog`: Windows 11 style Open / Save / Select Folder dialog (used by the `wfiledialog` portal). Remembers the last folder per app and the view options; right-click a folder to pin it to Quick access (shared with fexplorer).
 - `foreign`: parent/child windows across apps (xdg-foreign export and import, Wayland).
 - `textinput`: input methods over text-input-v3 with surrounding text.
 - `instance`: a later run hands its files to the window already open (Unix socket).

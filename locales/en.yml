@@ -64,3 +64,6 @@ w11ui:
     cant_open: "Can't open this folder: %{err}"
     cant_create: "Can't create the folder: %{err}"
     cant_rename: "Can't rename the folder: %{err}"
+    pin: Pin to Quick access
+    unpin: Unpin from Quick access
+    cant_pin: "Can't change Quick access: %{err}"
