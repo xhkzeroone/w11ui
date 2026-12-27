@@ -212,6 +212,9 @@ fn layout_of(b: &Built, id: i32, depth: i32, filter: &[String]) -> Layout {
 struct Shared {
     built: Built,
     revision: u32,
+    /// Bản (revision) mà widget Global Menu đã đọc của từng menu con, để `AboutToShow`
+    /// biết nó cần đọc lại (nó giữ menu con đã đọc, `LayoutUpdated` chỉ làm mới cấp trên cùng).
+    fetched: HashMap<i32, u32>,
 }
 
 struct MenuIface {
@@ -228,8 +231,10 @@ impl MenuIface {
         if !self.seen.swap(true, std::sync::atomic::Ordering::Relaxed) {
             self.ctx.request_repaint();
         }
-        let s = self.shared.lock().unwrap();
-        (s.revision, layout_of(&s.built, parent_id, recursion_depth, &property_names))
+        let mut s = self.shared.lock().unwrap();
+        let rev = s.revision;
+        s.fetched.insert(parent_id, rev);
+        (rev, layout_of(&s.built, parent_id, recursion_depth, &property_names))
     }
 
     fn get_group_properties(&self, ids: Vec<i32>, property_names: Vec<String>) -> Vec<(i32, HashMap<String, Value<'static>>)> {
@@ -263,12 +268,16 @@ impl MenuIface {
         vec![]
     }
 
-    fn about_to_show(&self, _id: i32) -> bool {
-        false
+    /// Menu con sắp mở: `true` (cần đọc lại) khi menu đã đổi từ lần widget đọc nó.
+    fn about_to_show(&self, id: i32) -> bool {
+        let s = self.shared.lock().unwrap();
+        s.fetched.get(&id) != Some(&s.revision)
     }
 
-    fn about_to_show_group(&self, _ids: Vec<i32>) -> (Vec<i32>, Vec<i32>) {
-        (vec![], vec![])
+    fn about_to_show_group(&self, ids: Vec<i32>) -> (Vec<i32>, Vec<i32>) {
+        let s = self.shared.lock().unwrap();
+        let stale = ids.into_iter().filter(|id| s.fetched.get(id) != Some(&s.revision)).collect();
+        (stale, vec![])
     }
 
     #[zbus(property)]
@@ -315,6 +324,7 @@ impl<A: Clone> GlobalMenu<A> {
         let shared = Arc::new(Mutex::new(Shared {
             built: Built::new(convert::<A>(&MenuItem::submenu("root", vec![]), &mut vec![])),
             revision: 1,
+            fetched: HashMap::new(),
         }));
         let (tx, rx) = std::sync::mpsc::channel();
         let seen = Arc::new(std::sync::atomic::AtomicBool::new(false));
