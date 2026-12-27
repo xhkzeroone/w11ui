@@ -18,6 +18,7 @@ Windows 11 style UI toolkit for egui/eframe apps on Linux (KDE Plasma first, Way
 - `tabdrag`: Chrome-style tab tear-off and merge between windows of the same app.
 - `xdg`: MIME types, installed applications, "Open with", icon theme.
 - `textinput`: input methods over text-input-v3 with surrounding text.
+- `instance`: a later run hands its files to the window already open (Unix socket).
 - `i18n`: language selection on top of `rust-i18n`.
 
 Used by [fexplorer](https://github.com/xhkzeroone/fexplorer) (File Explorer) and

@@ -11,6 +11,7 @@
 //! - [`tabdrag`]: kéo tab ra / gộp tab vào giữa các cửa sổ của cùng app (dựa trên [`dnd`]).
 //! - [`xdg`]: MIME, ứng dụng đã cài, "Open with", icon theme.
 //! - [`textinput`]: bộ gõ qua text-input-v3 có surrounding text (Wayland).
+//! - [`instance`]: lần chạy sau gửi file vào cửa sổ đang mở (Unix socket).
 //! - [`i18n`]: chọn ngôn ngữ (dựa trên `rust-i18n`, dùng chung locale với app).
 
 rust_i18n::i18n!("locales", fallback = "en");
@@ -23,6 +24,7 @@ pub mod dbusmenu;
 pub mod i18n;
 pub mod icons;
 pub mod imgload;
+pub mod instance;
 pub mod style;
 pub mod sysconf;
 pub mod tabdrag;
