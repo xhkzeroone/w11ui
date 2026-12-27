@@ -122,53 +122,100 @@ fn convert<A: Clone>(item: &MenuItem<A>, table: &mut Vec<A>) -> Node {
     }
 }
 
-/// Cây đã đánh số id theo thứ tự duyệt (id 0 = gốc).
+/// Khoá của một mục để giữ id qua các lần dựng lại: nhãn, loại (mục, menu con, vạch ngăn)
+/// và thứ tự giữa các anh em cùng nhãn cùng loại.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct Key {
+    label: String,
+    kind: u8,
+    nth: usize,
+}
+
+/// Id đã cấp, giữ qua các lần `set`. Widget Global Menu (libdbusmenuqt) nhận ra mục theo id:
+/// mục cũ chỉ được cập nhật các thuộc tính, còn loại (menu con hay không) thì không, nên một
+/// id không bao giờ được chuyển sang mục khác (id đánh theo vị trí bị xê dịch khi một menu con
+/// thêm mục, làm Plasma giữ mục và menu con của trạng thái trước).
+#[derive(Default)]
+struct Ids {
+    map: HashMap<Vec<Key>, i32>,
+    next: i32,
+}
+
+/// Cây đã đánh id (id 0 = gốc).
 struct Built {
     root: Node,
-    index: Vec<Vec<usize>>,
+    paths: HashMap<i32, Vec<usize>>,
+    kids: HashMap<i32, Vec<i32>>,
 }
 
 impl Built {
-    fn new(root: Node) -> Self {
-        let mut index = vec![vec![]];
-        fn walk(n: &Node, path: &mut Vec<usize>, index: &mut Vec<Vec<usize>>) {
+    fn new(root: Node, ids: &mut Ids) -> Self {
+        let mut b = Built { root, paths: HashMap::new(), kids: HashMap::new() };
+        b.paths.insert(0, vec![]);
+        let mut used = HashMap::new();
+        fn walk(
+            n: &Node,
+            id: i32,
+            keys: &mut Vec<Key>,
+            path: &mut Vec<usize>,
+            ids: &mut Ids,
+            used: &mut HashMap<Vec<Key>, i32>,
+            b_paths: &mut HashMap<i32, Vec<usize>>,
+            b_kids: &mut HashMap<i32, Vec<i32>>,
+        ) {
+            let mut seen: HashMap<(String, u8), usize> = HashMap::new();
+            let mut kids = vec![];
             for (i, c) in n.children.iter().enumerate() {
+                let kind = if c.separator { 2 } else if c.children.is_empty() { 0 } else { 1 };
+                let label = if c.separator { String::new() } else { c.label.clone() };
+                let nth = seen.entry((label.clone(), kind)).or_insert(0);
+                keys.push(Key { label, kind, nth: *nth });
+                *nth += 1;
+                let cid = match ids.map.get(keys.as_slice()) {
+                    Some(&x) => x,
+                    None => {
+                        ids.next += 1;
+                        ids.next
+                    }
+                };
+                used.insert(keys.clone(), cid);
                 path.push(i);
-                index.push(path.clone());
-                walk(c, path, index);
+                b_paths.insert(cid, path.clone());
+                walk(c, cid, keys, path, ids, used, b_paths, b_kids);
                 path.pop();
+                keys.pop();
+                kids.push(cid);
             }
+            b_kids.insert(id, kids);
         }
-        walk(&root, &mut vec![], &mut index);
-        Built { root, index }
+        let root = b.root.clone();
+        walk(&root, 0, &mut vec![], &mut vec![], ids, &mut used, &mut b.paths, &mut b.kids);
+        // chỉ giữ khoá của các mục đang có; số id thì không cấp lại
+        ids.map = used;
+        b
     }
     fn get(&self, id: i32) -> Option<&Node> {
-        let path = self.index.get(usize::try_from(id).ok()?)?;
+        let path = self.paths.get(&id)?;
         let mut n = &self.root;
         for &i in path {
             n = n.children.get(i)?;
         }
         Some(n)
     }
-    fn child_id(&self, parent: &[usize], i: usize) -> i32 {
-        let mut p = parent.to_vec();
-        p.push(i);
-        self.index.iter().position(|x| *x == p).unwrap_or(0) as i32
-    }
 }
 
+/// Mọi thuộc tính đều gửi kèm, cả khi là mặc định: libdbusmenuqt chỉ cập nhật những khoá có
+/// trong câu trả lời, khoá vắng mặt thì giữ giá trị cũ (một mục đã xám sẽ xám mãi).
 fn props(n: &Node, filter: &[String]) -> HashMap<String, Value<'static>> {
     let mut m: HashMap<String, Value<'static>> = HashMap::new();
+    m.insert("visible".into(), Value::from(true));
     if n.separator {
         m.insert("type".into(), Value::from("separator"));
     } else {
+        m.insert("type".into(), Value::from("standard"));
         m.insert("label".into(), Value::from(n.label.clone()));
-        if !n.enabled {
-            m.insert("enabled".into(), Value::from(false));
-        }
-        if let Some(icon) = &n.icon {
-            m.insert("icon-name".into(), Value::from(icon.clone()));
-        }
+        m.insert("enabled".into(), Value::from(n.enabled));
+        m.insert("icon-name".into(), Value::from(n.icon.clone().unwrap_or_default()));
         match &n.toggle {
             Some(Toggle::Check(b)) => {
                 m.insert("toggle-type".into(), Value::from("checkmark"));
@@ -180,9 +227,8 @@ fn props(n: &Node, filter: &[String]) -> HashMap<String, Value<'static>> {
             }
             None => {}
         }
-        if let Some(k) = &n.shortcut {
-            m.insert("shortcut".into(), Value::from(vec![k.clone()]));
-        }
+        let keys: Vec<Vec<String>> = n.shortcut.clone().map(|k| vec![k]).unwrap_or_default();
+        m.insert("shortcut".into(), Value::from(keys));
         if !n.children.is_empty() {
             m.insert("children-display".into(), Value::from("submenu"));
         }
@@ -197,12 +243,14 @@ fn props(n: &Node, filter: &[String]) -> HashMap<String, Value<'static>> {
 struct Layout(i32, HashMap<String, Value<'static>>, Vec<Value<'static>>);
 
 fn layout_of(b: &Built, id: i32, depth: i32, filter: &[String]) -> Layout {
-    let node = b.get(id).unwrap_or(&b.root);
-    let path = b.index.get(id as usize).cloned().unwrap_or_default();
+    let (id, node) = match b.get(id) {
+        Some(n) => (id, n),
+        None => (0, &b.root),
+    };
     let mut children = Vec::new();
     if depth != 0 {
-        for i in 0..node.children.len() {
-            let Layout(a, p, c) = layout_of(b, b.child_id(&path, i), depth - 1, filter);
+        for &cid in b.kids.get(&id).map(|v| v.as_slice()).unwrap_or(&[]) {
+            let Layout(a, p, c) = layout_of(b, cid, depth - 1, filter);
             children.push(Value::from((a, p, c)));
         }
     }
@@ -215,6 +263,11 @@ struct Shared {
     /// Bản (revision) mà widget Global Menu đã đọc của từng menu con, để `AboutToShow`
     /// biết nó cần đọc lại (nó giữ menu con đã đọc, `LayoutUpdated` chỉ làm mới cấp trên cùng).
     fetched: HashMap<i32, u32>,
+    ids: Ids,
+}
+
+fn stale(s: &Shared, id: i32) -> bool {
+    id != 0 && s.fetched.get(&id) != Some(&s.revision)
 }
 
 struct MenuIface {
@@ -239,7 +292,7 @@ impl MenuIface {
 
     fn get_group_properties(&self, ids: Vec<i32>, property_names: Vec<String>) -> Vec<(i32, HashMap<String, Value<'static>>)> {
         let s = self.shared.lock().unwrap();
-        let ids: Vec<i32> = if ids.is_empty() { (0..s.built.index.len() as i32).collect() } else { ids };
+        let ids: Vec<i32> = if ids.is_empty() { s.built.paths.keys().copied().collect() } else { ids };
         ids.into_iter().filter_map(|id| s.built.get(id).map(|n| (id, props(n, &property_names)))).collect()
     }
 
@@ -269,14 +322,17 @@ impl MenuIface {
     }
 
     /// Menu con sắp mở: `true` (cần đọc lại) khi menu đã đổi từ lần widget đọc nó.
+    /// Gốc (id 0) luôn `false`: cấp trên cùng đã được làm mới bằng `LayoutUpdated(_, 0)`, còn
+    /// libdbusmenuqt sau một `true` thì bỏ qua `LayoutUpdated` kế tiếp của cùng id; ứng dụng
+    /// vừa bật lên (Plasma hỏi gốc khi cửa sổ được chọn) sẽ mất lần đổi menu kế tiếp.
     fn about_to_show(&self, id: i32) -> bool {
         let s = self.shared.lock().unwrap();
-        s.fetched.get(&id) != Some(&s.revision)
+        stale(&s, id)
     }
 
     fn about_to_show_group(&self, ids: Vec<i32>) -> (Vec<i32>, Vec<i32>) {
         let s = self.shared.lock().unwrap();
-        let stale = ids.into_iter().filter(|id| s.fetched.get(id) != Some(&s.revision)).collect();
+        let stale = ids.into_iter().filter(|&id| stale(&s, id)).collect();
         (stale, vec![])
     }
 
@@ -321,11 +377,9 @@ pub struct GlobalMenu<A> {
 impl<A: Clone> GlobalMenu<A> {
     /// Mở kết nối D-Bus (trên thread riêng) với menu rỗng.
     pub fn start(ctx: &egui::Context) -> Result<Self, String> {
-        let shared = Arc::new(Mutex::new(Shared {
-            built: Built::new(convert::<A>(&MenuItem::submenu("root", vec![]), &mut vec![])),
-            revision: 1,
-            fetched: HashMap::new(),
-        }));
+        let mut ids = Ids::default();
+        let built = Built::new(convert::<A>(&MenuItem::submenu("root", vec![]), &mut vec![]), &mut ids);
+        let shared = Arc::new(Mutex::new(Shared { built, revision: 1, fetched: HashMap::new(), ids }));
         let (tx, rx) = std::sync::mpsc::channel();
         let seen = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let iface = MenuIface { shared: shared.clone(), tx, ctx: ctx.clone(), seen: seen.clone() };
@@ -398,7 +452,8 @@ impl<A: Clone> GlobalMenu<A> {
             if s.built.root == root {
                 return;
             }
-            s.built = Built::new(root);
+            let s = &mut *s;
+            s.built = Built::new(root, &mut s.ids);
             s.revision += 1;
             s.revision
         };
