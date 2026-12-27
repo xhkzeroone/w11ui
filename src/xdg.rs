@@ -496,6 +496,36 @@ fn split_exec(exec: &str) -> Vec<String> {
     args
 }
 
+/// Mở thư mục chứa `p` trong trình quản lý file, chọn sẵn `p` (org.freedesktop.FileManager1,
+/// Dolphin có hỗ trợ). Không có dịch vụ đó thì mở thư mục bằng `xdg-open`. Chạy trên luồng nền.
+pub fn show_in_folder(p: &Path) {
+    let p = p.to_path_buf();
+    std::thread::spawn(move || {
+        let shown = zbus::blocking::Connection::session().is_ok_and(|c| {
+            c.call_method(
+                Some("org.freedesktop.FileManager1"),
+                "/org/freedesktop/FileManager1",
+                Some("org.freedesktop.FileManager1"),
+                "ShowItems",
+                &(vec![file_uri(&p)], ""),
+            )
+            .is_ok()
+        });
+        if !shown {
+            if let Some(dir) = p.parent() {
+                let _ = Command::new("xdg-open")
+                    .arg(dir)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .process_group(0)
+                    .spawn()
+                    .map(|mut c| c.wait());
+            }
+        }
+    });
+}
+
 pub fn file_uri(p: &Path) -> String {
     let mut s = String::from("file://");
     for b in p.to_string_lossy().as_bytes() {
