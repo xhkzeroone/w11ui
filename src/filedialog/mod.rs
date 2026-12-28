@@ -29,6 +29,7 @@ use egui_extras::{Column, TableBuilder};
 use rust_i18n::t;
 
 use crate::icons::{self, FileKind, Icon};
+use crate::tokens as tk;
 use crate::{chrome, ctxmenu, style, textinput};
 use fsys::{Drive, Entry, SortKey};
 
@@ -500,7 +501,7 @@ impl FileDialog {
             self.command_bar(ui);
             self.sidebar(ui);
             egui::CentralPanel::default()
-                .frame(egui::Frame::new().fill(ui.visuals().extreme_bg_color).inner_margin(egui::Margin::symmetric(4, 2)))
+                .frame(egui::Frame::new().fill(ui.visuals().extreme_bg_color).inner_margin(tk::margin_pane()))
                 .show(ui, |ui| self.content(ui, &mut evs));
             self.apply(evs);
             self.popups(&ctx);
@@ -1238,8 +1239,10 @@ impl FileDialog {
     fn nav_bar(&mut self, ui: &mut Ui) {
         let mut nav: Option<Loc> = None;
         let focus_search = std::mem::take(&mut self.focus_search);
-        egui::Panel::top(self.id.with("nav")).frame(egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::symmetric(8, 6))).show_separator_line(false).show(ui, |ui| {
-            ui.horizontal(|ui| {
+        // Toolbar: 36 high, 8 left / 12 right; icon buttons 2 apart (as fexplorer)
+        egui::Panel::top(self.id.with("nav")).exact_size(tk::TOOLBAR_H).frame(egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(tk::margin_bar())).show_separator_line(false).show(ui, |ui| {
+            ui.horizontal_centered(|ui| {
+                ui.spacing_mut().item_spacing.x = tk::SPACE_2;
                 ui.add_enabled_ui(!self.back.is_empty(), |ui| {
                     if icons::button(ui, Icon::Back, &format!("{} (Alt+←)", t!("w11ui.fd.back")), false).clicked() {
                         self.go_back();
@@ -1258,9 +1261,12 @@ impl FileDialog {
                 if icons::button(ui, Icon::Refresh, &format!("{} (F5)", t!("w11ui.fd.refresh")), false).clicked() {
                     self.reload();
                 }
-                let search_w = (ui.available_width() * 0.3).clamp(150.0, 260.0);
-                let addr_w = (ui.available_width() - search_w - 8.0).max(120.0);
-                let h = 30.0;
+                // 8 to the address, 8 between it and the search box (SearchBox 240)
+                ui.add_space(tk::SPACE_6);
+                ui.spacing_mut().item_spacing.x = tk::SPACE_8;
+                let search_w = 240.0f32.min(ui.available_width() * 0.4);
+                let addr_w = (ui.available_width() - search_w - tk::SPACE_8).max(120.0);
+                let h = tk::CONTROL_H;
                 if let Some(text) = &mut self.address {
                     let aid = self.id.with("address");
                     let resp = ui.add_sized([addr_w, h], |ui: &mut Ui| {
@@ -1298,7 +1304,7 @@ impl FileDialog {
                     let frame = egui::Frame::new()
                         .fill(ui.visuals().extreme_bg_color)
                         .stroke(ui.visuals().widgets.inactive.bg_stroke)
-                        .corner_radius(5)
+                        .corner_radius(tk::radius_md())
                         .inner_margin(egui::Margin::symmetric(6, 0));
                     let mut edit = false;
                     frame.show(ui, |ui| {
@@ -1315,7 +1321,7 @@ impl FileDialog {
                             while start + 1 < crumbs.len() && widths[start..].iter().sum::<f32>() > room {
                                 start += 1;
                             }
-                            let muted = ui.visuals().weak_text_color();
+                            let muted = tk::colors(ui.visuals()).text_secondary;
                             let (r, _) = ui.allocate_exact_size(vec2(22.0, 16.0), Sense::hover());
                             let ir = Rect::from_center_size(r.center(), vec2(16.0, 16.0));
                             match &self.loc {
@@ -1334,9 +1340,10 @@ impl FileDialog {
                             for (i, (label, loc)) in crumbs.iter().enumerate().skip(start) {
                                 if i > start || start > 0 {
                                     let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
-                                    icons::paint(ui.painter(), r.shrink(3.0), Icon::ChevronRight, muted);
+                                    // chevron 10 between the crumbs
+                                    icons::paint(ui.painter(), Rect::from_center_size(r.center(), vec2(tk::ICON_XS, tk::ICON_XS)), Icon::ChevronRight, muted);
                                 }
-                                if ui.add(egui::Button::new(label.as_str()).frame_when_inactive(false)).clicked() {
+                                if ui.add(crate::button::subtle(label.as_str()).compact()).clicked() {
                                     nav = Some(loc.clone());
                                 }
                             }
@@ -1355,12 +1362,13 @@ impl FileDialog {
                 let sid = self.id.with("search");
                 let search = &mut self.search;
                 let resp = ui.add_sized([search_w, h], |ui: &mut Ui| {
-                    let o = TextEdit::singleline(search).id(sid).hint_text(hint).align(Align2::LEFT_CENTER).margin(egui::Margin { left: 6, right: 24, top: 2, bottom: 2 }).show(ui);
+                    // SearchBox: the search icon 14 at 8 from the left, the text from 28
+                    let o = TextEdit::singleline(search).id(sid).hint_text(hint).align(Align2::LEFT_CENTER).margin(egui::Margin { left: 28, right: 8, top: 0, bottom: 0 }).show(ui);
                     textinput::field(ui, &o, search);
                     o.response.response
                 });
-                let r = Rect::from_center_size(pos2(resp.rect.max.x - 14.0, resp.rect.center().y), vec2(14.0, 14.0));
-                icons::paint(ui.painter(), r, Icon::Search, ui.visuals().weak_text_color());
+                let r = Rect::from_min_size(pos2(resp.rect.min.x + 8.0, resp.rect.center().y - tk::ICON_SM / 2.0), vec2(tk::ICON_SM, tk::ICON_SM));
+                icons::paint(ui.painter(), r, Icon::Search, tk::colors(ui.visuals()).text_secondary);
                 if focus_search {
                     resp.request_focus();
                 }
@@ -1400,8 +1408,10 @@ impl FileDialog {
     }
 
     fn command_bar(&mut self, ui: &mut Ui) {
-        egui::Panel::top(self.id.with("cmd")).frame(egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 4 })).show(ui, |ui| {
-            ui.horizontal(|ui| {
+        // Command bar: 36 high, the toolbar's insets; buttons 2 apart
+        egui::Panel::top(self.id.with("cmd")).exact_size(tk::TOOLBAR_H).frame(egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(tk::margin_bar())).show(ui, |ui| {
+            ui.horizontal_centered(|ui| {
+                ui.spacing_mut().item_spacing.x = tk::SPACE_2;
                 ui.add_enabled_ui(self.current_dir().is_some(), |ui| {
                     if icons::text_button(ui, Icon::NewFolder, &t!("w11ui.fd.new_folder"), false).on_hover_text("Ctrl+Shift+N").clicked() {
                         self.create_folder();
@@ -1456,9 +1466,9 @@ impl FileDialog {
         let cur = self.loc.clone();
         egui::Panel::left(self.id.with("side"))
             .resizable(true)
-            .default_size(200.0)
-            .size_range(140.0..=320.0)
-            .frame(egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::symmetric(6, 4)))
+            .default_size(210.0)
+            .size_range(150.0..=360.0)
+            .frame(egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::symmetric(tk::INSET_SIDEBAR, 0)))
             .show(ui, |ui| {
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     let home = crate::xdg::home_dir();
@@ -1519,7 +1529,8 @@ impl FileDialog {
         let mut cancel = false;
         let mut new_filter = None;
         egui::Panel::bottom(self.id.with("bottom"))
-            .frame(egui::Frame::new().fill(fill).inner_margin(egui::Margin { left: 14, right: 14, top: 12, bottom: 14 }))
+            // the dialog's foot: inset 16 all round, rows 30 high, 8 apart, 16 above the buttons
+            .frame(egui::Frame::new().fill(fill).inner_margin(tk::margin_dialog()))
             .show(ui, |ui| {
                 // nút và ô chọn nổi trên nền xám của chân hộp thoại (nền trắng, viền mảnh như Windows)
                 let field = ui.visuals().extreme_bg_color;
@@ -1538,7 +1549,7 @@ impl FileDialog {
                 let filter_w = 250.0f32.min(ui.available_width() * 0.35);
                 // hàng 1: tên tệp (Mở: kèm bộ lọc bên phải)
                 let mut name_row = |ui: &mut Ui, me: &mut Self, w: f32| {
-                    let o = TextEdit::singleline(&mut me.name).id(nid).desired_width(w).align(Align2::LEFT_CENTER).min_size(vec2(w, 28.0)).show(ui);
+                    let o = TextEdit::singleline(&mut me.name).id(nid).desired_width(w).align(Align2::LEFT_CENTER).min_size(vec2(w, tk::CONTROL_H)).show(ui);
                     textinput::field(ui, &o, &me.name);
                     let resp = o.response.response;
                     if focus_name {
@@ -1560,7 +1571,7 @@ impl FileDialog {
                 };
                 let filter_combo = |ui: &mut Ui, me: &Self, w: f32, out: &mut Option<usize>| {
                     let cur = me.filters.get(me.filter).map(|f| f.label()).unwrap_or_default();
-                    egui::ComboBox::from_id_salt(me.id.with("filter")).width(w).height(400.0).selected_text(cur).truncate().show_ui(ui, |ui| {
+                    egui::ComboBox::from_id_salt(me.id.with("filter")).width(w).height(400.0).selected_text(cur).truncate().icon(combo_chevron).show_ui(ui, |ui| {
                         for (i, f) in me.filters.iter().enumerate() {
                             if crate::check::option(ui, i == me.filter, f.label()).clicked() {
                                 *out = Some(i);
@@ -1570,29 +1581,30 @@ impl FileDialog {
                 };
                 if self.mode == Mode::Save {
                     ui.horizontal(|ui| {
-                        ui.add_sized([label_w, 28.0], egui::Label::new(name_label.as_ref()).halign(Align::Max));
+                        ui.add_sized([label_w, tk::CONTROL_H], egui::Label::new(name_label.as_ref()).halign(Align::Max));
                         let w = ui.available_width();
                         name_row(ui, self, w);
                     });
                     if show_filter {
-                        ui.add_space(6.0);
+                        ui.add_space(tk::SPACE_8 - ui.spacing().item_spacing.y);
                         ui.horizontal(|ui| {
-                            ui.add_sized([label_w, 28.0], egui::Label::new(t!("w11ui.fd.save_as_type").as_ref()).halign(Align::Max));
-                            let w = ui.available_width() - 8.0;
+                            ui.add_sized([label_w, tk::CONTROL_H], egui::Label::new(t!("w11ui.fd.save_as_type").as_ref()).halign(Align::Max));
+                            let w = ui.available_width();
                             filter_combo(ui, self, w, &mut new_filter);
                         });
                     }
                 } else {
                     ui.horizontal(|ui| {
-                        ui.add_sized([label_w, 28.0], egui::Label::new(name_label.as_ref()).halign(Align::Max));
-                        let w = ui.available_width() - if show_filter { filter_w + 8.0 } else { 0.0 };
+                        ui.add_sized([label_w, tk::CONTROL_H], egui::Label::new(name_label.as_ref()).halign(Align::Max));
+                        // the filter box ends on the buttons' right edge
+                        let w = ui.available_width() - if show_filter { filter_w + ui.spacing().item_spacing.x } else { 0.0 };
                         name_row(ui, self, w);
                         if show_filter {
-                            filter_combo(ui, self, filter_w - 8.0, &mut new_filter);
+                            filter_combo(ui, self, ui.available_width(), &mut new_filter);
                         }
                     });
                 }
-                ui.add_space(12.0);
+                ui.add_space(tk::SPACE_16 - ui.spacing().item_spacing.y);
                 // hàng 2: tuỳ chọn của app bên trái, nút bên phải
                 ui.horizontal(|ui| {
                     ui.add_space(label_w - 4.0);
@@ -1607,7 +1619,7 @@ impl FileDialog {
                         } else {
                             ui.label(c.label.as_str());
                             let cur = c.options.iter().find(|(id, _)| *id == c.value).map(|(_, l)| l.clone()).unwrap_or_default();
-                            egui::ComboBox::from_id_salt(self.id.with(("choice", c.id.as_str()))).selected_text(cur).show_ui(ui, |ui| {
+                            egui::ComboBox::from_id_salt(self.id.with(("choice", c.id.as_str()))).selected_text(cur).icon(combo_chevron).show_ui(ui, |ui| {
                                 for (id, l) in &c.options {
                                     if crate::check::option(ui, *id == c.value, l.as_str()).clicked() {
                                         c.value = id.clone();
@@ -1615,11 +1627,11 @@ impl FileDialog {
                                 }
                             });
                         }
-                        ui.add_space(10.0);
+                        ui.add_space(tk::SPACE_12);
                     }
                     self.choices = choices;
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
+                        ui.spacing_mut().item_spacing.x = tk::SPACE_8;
                         if ui.add(crate::button::standard(t!("w11ui.fd.cancel").as_ref()).dialog()).clicked() {
                             cancel = true;
                         }
@@ -1652,10 +1664,8 @@ impl FileDialog {
     }
 
     fn content(&mut self, ui: &mut Ui, evs: &mut Vec<Ev>) {
-        if let Some(err) = &self.load_error {
-            ui.add_space(30.0);
-            ui.vertical_centered(|ui| ui.label(RichText::new(err).color(ui.visuals().warn_fg_color)));
-            return;
+        if let Some(err) = self.load_error.clone() {
+            return empty_state(ui, Icon::Info, true, &err, None);
         }
         if self.loc == Loc::ThisPc {
             return self.this_pc(ui, evs);
@@ -1666,9 +1676,12 @@ impl FileDialog {
             View::Large => self.icon_grid(ui, evs, vec2(132.0, 148.0), 96.0),
         }
         if self.visible.is_empty() {
-            let msg = if self.search.trim().is_empty() { t!("w11ui.fd.empty") } else { t!("w11ui.fd.no_match") };
+            let searching = !self.search.trim().is_empty();
+            let msg = if searching { t!("w11ui.fd.no_match") } else { t!("w11ui.fd.empty") };
+            // EmptyState over the (empty) list: icon 32, 40 from the top, title 15 bold
             let r = ui.max_rect();
-            ui.painter().text(pos2(r.center().x, r.min.y + 70.0), Align2::CENTER_CENTER, msg, FontId::proportional(13.0), ui.visuals().weak_text_color());
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(r.min.x, r.min.y + 28.0), r.max)));
+            empty_state(&mut child, if searching { Icon::Search } else { Icon::Folder }, false, &msg, None);
         }
     }
 
@@ -1722,21 +1735,42 @@ impl FileDialog {
         let selected = &self.selected;
         let new_folder = &mut self.new_folder;
         table
-            .header(26.0, |mut h| {
+            // Table: header 22, small 12 text_secondary; the sorted column has a chevron 10
+            .header(22.0, |mut h| {
                 for &k in &keys {
                     h.col(|ui| {
-                        let arrow = if sort == k { if desc { " ⏷" } else { " ⏶" } } else { "" };
-                        let txt = RichText::new(format!("{}{arrow}", sort_label(k))).weak();
-                        let b = egui::Button::new(txt).frame_when_inactive(false);
-                        let b = if k == SortKey::Size { ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add(b)).inner } else { ui.add(b) };
-                        if b.clicked() {
+                        let c = tk::colors(ui.visuals());
+                        let g = ui.painter().layout_no_wrap(sort_label(k).to_string(), FontId::proportional(tk::TEXT_SMALL), c.text_secondary);
+                        let chev = if sort == k { 6.0 + tk::ICON_XS } else { 0.0 };
+                        let size = vec2(g.size().x + chev + 8.0, 22.0);
+                        let (r, resp) = if k == SortKey::Size {
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.allocate_exact_size(size, Sense::click())).inner
+                        } else {
+                            ui.allocate_exact_size(size, Sense::click())
+                        };
+                        if let Some(f) = icons::subtle_fill(ui, &resp, false) {
+                            ui.painter().rect_filled(r, tk::RADIUS_SM, f);
+                        }
+                        let gw = g.size().x;
+                        ui.painter().galley(pos2(r.min.x + 4.0, r.center().y - g.size().y / 2.0), g, c.text_secondary);
+                        if sort == k {
+                            let cr = Rect::from_center_size(pos2(r.min.x + 4.0 + gw + 6.0 + tk::ICON_XS / 2.0, r.center().y), vec2(tk::ICON_XS, tk::ICON_XS));
+                            if desc {
+                                icons::paint(ui.painter(), cr, Icon::ChevronDown, c.text_secondary);
+                            } else {
+                                // up: the down chevron turned over
+                                let m = |x: f32, y: f32| pos2(cr.min.x + x * cr.width(), cr.min.y + y * cr.height());
+                                ui.painter().line(vec![m(0.2, 0.64), m(0.5, 0.34), m(0.8, 0.64)], Stroke::new(tk::icon_stroke(cr.width()), c.text_secondary));
+                            }
+                        }
+                        if resp.clicked() {
                             sort_click = Some(k);
                         }
                     });
                 }
             })
             .body(|body| {
-                body.rows(28.0, visible.len(), |mut row| {
+                body.rows(tk::ROW_H, visible.len(), |mut row| {
                     let pos = row.index();
                     let e = &entries[visible[pos]];
                     row.set_selected(selected.contains(&e.path));
@@ -1751,26 +1785,26 @@ impl FileDialog {
                         } else {
                             let mut txt = RichText::new(&e.name);
                             if e.hidden {
-                                txt = txt.color(ui.visuals().weak_text_color());
+                                txt = txt.color(tk::colors(ui.visuals()).text_secondary);
                             }
                             ui.add(egui::Label::new(txt).selectable(false).truncate());
                         }
                     });
                     if show_date {
                         row.col(|ui| {
-                            ui.add(egui::Label::new(RichText::new(fsys::fmt_time(e.modified)).weak()).selectable(false).truncate());
+                            ui.add(egui::Label::new(RichText::new(fsys::fmt_time(e.modified)).color(tk::colors(ui.visuals()).text_secondary)).selectable(false).truncate());
                         });
                     }
                     if show_type {
                         row.col(|ui| {
-                            ui.add(egui::Label::new(RichText::new(&types[pos]).weak()).selectable(false).truncate());
+                            ui.add(egui::Label::new(RichText::new(&types[pos]).color(tk::colors(ui.visuals()).text_secondary)).selectable(false).truncate());
                         });
                     }
                     row.col(|ui| {
                         if !e.is_dir {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 ui.add_space(4.0);
-                                ui.add(egui::Label::new(RichText::new(fsys::human_size(e.size)).weak()).selectable(false));
+                                ui.add(egui::Label::new(RichText::new(fsys::human_size(e.size)).color(tk::colors(ui.visuals()).text_secondary)).selectable(false));
                             });
                         }
                     });
@@ -1820,11 +1854,12 @@ impl FileDialog {
                         if ui.is_rect_visible(rect) {
                             let sel = selected.contains(&e.path);
                             let p = ui.painter();
+                            // content selection: accent_tint; hover: subtle_hover (radius 6)
+                            let c = tk::colors(ui.visuals());
                             if sel {
-                                p.rect_filled(rect, 6.0, ui.visuals().selection.bg_fill);
-                                p.rect_stroke(rect, 6.0, Stroke::new(1.0, ui.visuals().selection.stroke.color.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+                                p.rect_filled(rect, tk::RADIUS_MD, c.accent_tint);
                             } else if resp.hovered() {
-                                p.rect_filled(rect, 6.0, ui.visuals().widgets.hovered.weak_bg_fill);
+                                p.rect_filled(rect, tk::RADIUS_MD, c.subtle_hover);
                             }
                             let icon_rect = Rect::from_center_size(pos2(rect.center().x, rect.min.y + 6.0 + icon / 2.0), vec2(icon, icon));
                             let thumb = (e.kind == FileKind::Image && e.size < 40 * 1024 * 1024 && e.ext != "svg") || e.kind == FileKind::Video;
@@ -1833,7 +1868,7 @@ impl FileDialog {
                                 egui::Image::new(crate::xdg::file_uri(&e.path))
                                     .maintain_aspect_ratio(true)
                                     .fit_to_exact_size(icon_rect.size())
-                                    .corner_radius(3)
+                                    .corner_radius(tk::RADIUS_SM)
                                     .show_loading_spinner(false)
                             });
                             let ready = img.as_ref().is_some_and(|i| matches!(i.load_for_size(ui.ctx(), icon_rect.size()), Ok(egui::load::TexturePoll::Ready { .. })));
@@ -1850,8 +1885,8 @@ impl FileDialog {
                             } else {
                                 let mut job = egui::text::LayoutJob::simple(
                                     e.name.clone(),
-                                    FontId::proportional(12.5),
-                                    if e.hidden { ui.visuals().weak_text_color() } else { ui.visuals().text_color() },
+                                    FontId::proportional(tk::TEXT_SMALL),
+                                    if e.hidden { tk::colors(ui.visuals()).text_secondary } else { ui.visuals().text_color() },
                                     name_rect.width(),
                                 );
                                 job.wrap.max_rows = 2;
@@ -1896,7 +1931,7 @@ impl FileDialog {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     ui.add_space(8.0);
-                    ui.label(RichText::new(title.as_ref()).strong());
+                    ui.label(RichText::new(title.as_ref()).strong().size(tk::TEXT_SUBTITLE));
                 });
                 ui.add_space(2.0);
                 let idxs: Vec<usize> = range.collect();
@@ -1910,10 +1945,11 @@ impl FileDialog {
                                 ui.scroll_to_rect(rect, None);
                             }
                             let p = ui.painter();
+                            let tc = tk::colors(ui.visuals());
                             if selected.contains(&e.path) {
-                                p.rect_filled(rect, 6.0, ui.visuals().selection.bg_fill);
+                                p.rect_filled(rect, tk::RADIUS_MD, tc.accent_tint);
                             } else if resp.hovered() {
-                                p.rect_filled(rect, 6.0, ui.visuals().widgets.hovered.weak_bg_fill);
+                                p.rect_filled(rect, tk::RADIUS_MD, tc.subtle_hover);
                             }
                             let ir = Rect::from_center_size(pos2(rect.min.x + 28.0, rect.center().y), vec2(36.0, 36.0));
                             let drive = drives.iter().find(|d| d.mount == e.path);
@@ -1926,21 +1962,21 @@ impl FileDialog {
                             let col = ui.visuals().text_color();
                             match drive {
                                 Some(d) => {
-                                    let g = ui.painter().layout_no_wrap(e.name.clone(), FontId::proportional(13.0), col);
+                                    let g = ui.painter().layout_no_wrap(e.name.clone(), FontId::proportional(tk::TEXT_BODY), col);
                                     ui.painter().with_clip_rect(rect).galley(pos2(x, rect.min.y + 6.0), g, col);
                                     let bar = Rect::from_min_size(pos2(x, rect.min.y + 26.0), vec2(text_w, 6.0));
                                     ui.painter().rect_filled(bar, 2.0, ui.visuals().widgets.inactive.bg_fill);
                                     if d.total > 0 {
                                         let used = 1.0 - d.free as f32 / d.total as f32;
                                         let full = used > 0.9;
-                                        let c = if full { Color32::from_rgb(0xC4, 0x2B, 0x1C) } else { style::accent(ui.visuals()) };
+                                        let c = if full { tc.danger } else { tc.accent };
                                         ui.painter().rect_filled(Rect::from_min_size(bar.min, vec2(bar.width() * used, bar.height())), 2.0, c);
                                         let s = t!("w11ui.fd.free_of", free = fsys::human_size(d.free), total = fsys::human_size(d.total));
-                                        ui.painter().text(pos2(x, rect.min.y + 36.0), Align2::LEFT_TOP, s, FontId::proportional(11.5), ui.visuals().weak_text_color());
+                                        ui.painter().text(pos2(x, rect.min.y + 36.0), Align2::LEFT_TOP, s, FontId::proportional(tk::TEXT_CAPTION), tc.text_secondary);
                                     }
                                 }
                                 None => {
-                                    ui.painter().text(pos2(x, rect.center().y), Align2::LEFT_CENTER, &e.name, FontId::proportional(13.0), col);
+                                    ui.painter().text(pos2(x, rect.center().y), Align2::LEFT_CENTER, &e.name, FontId::proportional(tk::TEXT_BODY), col);
                                 }
                             }
                             item_events(&resp.on_hover_text(e.path.display().to_string()), pos, evs, None);
@@ -1962,45 +1998,41 @@ impl FileDialog {
         let lines = text.lines().count().max(1) as f32;
         let h = 110.0 + lines * 18.0;
         let open = chrome::dialog_window(ctx, &format!("{:?}", self.id.with("popup")), &title, [460.0, h.min(420.0)], |ui| {
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                ui.add_space(6.0);
-                let (r, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
-                let c = if question { style::accent(ui.visuals()) } else { Color32::from_rgb(0xC4, 0x2B, 0x1C) };
-                ui.painter().circle_filled(r.center(), 15.0, c);
-                ui.painter().text(r.center(), Align2::CENTER_CENTER, if question { "?" } else { "!" }, FontId::proportional(20.0), Color32::WHITE);
-                ui.add_space(10.0);
-                ui.vertical(|ui| {
-                    ui.add_space(4.0);
-                    ui.label(&text);
-                });
-            });
-            ui.with_layout(Layout::bottom_up(Align::Max), |ui| {
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
-                        if question {
-                            // mặc định là "No" như Windows: Enter không ghi đè nhầm
-                            let no = ui.add(crate::button::standard(t!("w11ui.fd.no").as_ref()).dialog());
-                            if no.clicked() {
-                                answer = Some(false);
-                            }
-                            if ui.add(crate::button::standard(t!("w11ui.fd.yes").as_ref()).dialog()).clicked() {
-                                answer = Some(true);
-                            }
-                            if ui.input(|i| i.key_pressed(Key::Y)) {
-                                answer = Some(true);
-                            }
-                            if ui.input(|i| i.key_pressed(Key::N) || i.key_pressed(Key::Enter)) {
-                                answer = Some(false);
-                            }
-                        } else if primary_button(ui, &t!("w11ui.fd.ok")).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
+            let c = tk::colors(ui.visuals());
+            chrome::dialog_body(
+                ui,
+                |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = tk::SPACE_12;
+                        let (r, _) = ui.allocate_exact_size(vec2(tk::ICON_XL, tk::ICON_XL), Sense::hover());
+                        ui.painter().circle_filled(r.center(), 15.0, if question { c.accent } else { c.danger });
+                        ui.painter().text(r.center(), Align2::CENTER_CENTER, if question { "?" } else { "!" }, FontId::proportional(tk::TEXT_TITLE), c.on_accent);
+                        ui.vertical(|ui| {
+                            ui.add_space(tk::SPACE_4);
+                            ui.label(&text);
+                        });
+                    });
+                },
+                |ui| {
+                    if question {
+                        // mặc định là "No" như Windows: Enter không ghi đè nhầm
+                        if ui.add(crate::button::standard(t!("w11ui.fd.no").as_ref()).dialog()).clicked() {
+                            answer = Some(false);
+                        }
+                        if ui.add(crate::button::standard(t!("w11ui.fd.yes").as_ref()).dialog()).clicked() {
                             answer = Some(true);
                         }
-                    });
-                });
-            });
+                        if ui.input(|i| i.key_pressed(Key::Y)) {
+                            answer = Some(true);
+                        }
+                        if ui.input(|i| i.key_pressed(Key::N) || i.key_pressed(Key::Enter)) {
+                            answer = Some(false);
+                        }
+                    } else if primary_button(ui, &t!("w11ui.fd.ok")).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
+                        answer = Some(true);
+                    }
+                },
+            );
         });
         if !open && answer.is_none() {
             answer = Some(false);
@@ -2094,6 +2126,28 @@ fn nearest_dir(p: &Path) -> Option<PathBuf> {
 }
 
 /// Nút chính (màu nhấn) như nút Open / Save của Windows 11.
+/// EmptyState: icon 32 (`text_secondary`, or `danger` for an error) 40 from the top, 12 to the
+/// title (15 bold), then the line in `text_secondary` (as fexplorer).
+fn empty_state(ui: &mut Ui, icon: Icon, error: bool, title: &str, line: Option<&str>) {
+    ui.add_space(tk::SPACE_32 + tk::SPACE_8 - tk::INSET_PANE as f32);
+    ui.vertical_centered(|ui| {
+        let c = tk::colors(ui.visuals());
+        let (r, _) = ui.allocate_exact_size(vec2(tk::ICON_XL, tk::ICON_XL), Sense::hover());
+        icons::paint(ui.painter(), r, icon, if error { c.danger } else { c.text_secondary });
+        ui.add_space(tk::SPACE_12 - ui.spacing().item_spacing.y);
+        ui.label(RichText::new(title).strong().size(tk::TEXT_SUBTITLE));
+        if let Some(l) = line {
+            ui.label(RichText::new(l).color(c.text_secondary));
+        }
+    });
+}
+
+/// Dropdown arrow: chevron 10 in text_secondary (as the env / view buttons), not egui's triangle.
+fn combo_chevron(ui: &Ui, rect: Rect, _v: &egui::style::WidgetVisuals, _open: bool) {
+    let r = Rect::from_center_size(rect.center(), vec2(tk::ICON_XS, tk::ICON_XS));
+    icons::paint(ui.painter(), r, Icon::ChevronDown, tk::colors(ui.visuals()).text_secondary);
+}
+
 fn primary_button(ui: &mut Ui, text: &str) -> egui::Response {
     ui.add(crate::button::accent(text).dialog())
 }
