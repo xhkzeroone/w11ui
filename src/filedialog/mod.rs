@@ -1469,7 +1469,8 @@ impl FileDialog {
                     for (p, icon) in self.specials.iter().skip(1) {
                         let name = self.place_name(p);
                         let resp = icons::side_row_custom(ui, &name, cur == Loc::Dir(p.clone()), 0.0, true, |ui, r| {
-                            icons::paint(ui.painter(), r.shrink(1.0), *icon, icons::accent_of(*icon).unwrap_or(ui.visuals().text_color()))
+                            let fg = crate::tokens::colors(ui.visuals()).text_primary;
+                            icons::paint_color(ui.painter(), r.shrink(1.0), *icon, fg, ui.visuals().dark_mode)
                         });
                         if resp.on_hover_text(p.display().to_string()).clicked() {
                             go = Some(Loc::Dir(p.clone()));
@@ -1564,7 +1565,7 @@ impl FileDialog {
                     let cur = me.filters.get(me.filter).map(|f| f.label()).unwrap_or_default();
                     egui::ComboBox::from_id_salt(me.id.with("filter")).width(w).height(400.0).selected_text(cur).truncate().show_ui(ui, |ui| {
                         for (i, f) in me.filters.iter().enumerate() {
-                            if ui.selectable_label(i == me.filter, f.label()).clicked() {
+                            if crate::check::option(ui, i == me.filter, f.label()).clicked() {
                                 *out = Some(i);
                             }
                         }
@@ -1603,7 +1604,7 @@ impl FileDialog {
                     for c in &mut choices {
                         if c.options.is_empty() {
                             let mut b = c.value == "true";
-                            if ui.checkbox(&mut b, c.label.as_str()).changed() {
+                            if crate::check::checkbox(ui, &mut b, c.label.as_str()).changed() {
                                 c.value = b.to_string();
                             }
                         } else {
@@ -1611,7 +1612,7 @@ impl FileDialog {
                             let cur = c.options.iter().find(|(id, _)| *id == c.value).map(|(_, l)| l.clone()).unwrap_or_default();
                             egui::ComboBox::from_id_salt(self.id.with(("choice", c.id.as_str()))).selected_text(cur).show_ui(ui, |ui| {
                                 for (id, l) in &c.options {
-                                    if ui.selectable_label(*id == c.value, l.as_str()).clicked() {
+                                    if crate::check::option(ui, *id == c.value, l.as_str()).clicked() {
                                         c.value = id.clone();
                                     }
                                 }
@@ -1622,7 +1623,7 @@ impl FileDialog {
                     self.choices = choices;
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 8.0;
-                        if ui.add_sized([104.0, 32.0], egui::Button::new(t!("w11ui.fd.cancel").as_ref())).clicked() {
+                        if ui.add(crate::button::standard(t!("w11ui.fd.cancel").as_ref()).dialog()).clicked() {
                             cancel = true;
                         }
                         let label = self.accept_text();
@@ -1984,11 +1985,11 @@ impl FileDialog {
                         ui.spacing_mut().item_spacing.x = 8.0;
                         if question {
                             // mặc định là "No" như Windows: Enter không ghi đè nhầm
-                            let no = ui.add_sized([96.0, 30.0], egui::Button::new(t!("w11ui.fd.no").as_ref()));
+                            let no = ui.add(crate::button::standard(t!("w11ui.fd.no").as_ref()).dialog());
                             if no.clicked() {
                                 answer = Some(false);
                             }
-                            if ui.add_sized([96.0, 30.0], egui::Button::new(t!("w11ui.fd.yes").as_ref())).clicked() {
+                            if ui.add(crate::button::standard(t!("w11ui.fd.yes").as_ref()).dialog()).clicked() {
                                 answer = Some(true);
                             }
                             if ui.input(|i| i.key_pressed(Key::Y)) {
@@ -2097,9 +2098,7 @@ fn nearest_dir(p: &Path) -> Option<PathBuf> {
 
 /// Nút chính (màu nhấn) như nút Open / Save của Windows 11.
 fn primary_button(ui: &mut Ui, text: &str) -> egui::Response {
-    let accent = style::accent(ui.visuals());
-    let fg = if ui.visuals().dark_mode { Color32::BLACK } else { Color32::WHITE };
-    ui.add_sized([104.0, 32.0], egui::Button::new(RichText::new(text).color(fg)).fill(accent).stroke(Stroke::NONE))
+    ui.add(crate::button::accent(text).dialog())
 }
 
 /// Bấm / bấm đúp một mục; `dir`: mục là thư mục (đường dẫn, đang ghim) thì chuột phải có menu ghim.

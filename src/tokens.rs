@@ -209,7 +209,7 @@ pub fn colors(v: &Visuals) -> Colors {
         fill_control_pressed: pick(g(210), g(40)),
         subtle_hover: pick(Color32::from_black_alpha(14), Color32::from_white_alpha(14)),
         subtle_pressed: pick(Color32::from_black_alpha(9), Color32::from_white_alpha(9)),
-        subtle_selected: pick(Color32::from_black_alpha(22), Color32::from_white_alpha(22)),
+        subtle_selected: pick(Color32::from_black_alpha(30), Color32::from_white_alpha(36)),
         fill_disabled: pick(Color32::from_black_alpha(15), Color32::from_white_alpha(11)),
         stroke_divider: pick(g(190), g(60)),
         stroke_hairline: pick(Color32::from_black_alpha(30), Color32::from_white_alpha(18)),
@@ -320,11 +320,31 @@ pub fn paint_field_focus(ui: &Ui, rect: Rect) {
     ui.painter().rect_filled(r, CornerRadius { nw: 0, ne: 0, sw: RADIUS_MD as u8, se: RADIUS_MD as u8 }, c);
 }
 
+/// Khung InfoBar (thanh thông báo trong bố cục): nền = màu trạng thái × 0.16 sáng / 0.24 tối,
+/// viền 1 = màu × 0.5, lề 12 × 8; `rounded` khi nằm trong khung nội dung (bo 6), không bo khi
+/// trải hết chiều ngang dưới thanh công cụ.
+pub fn infobar_frame(v: &Visuals, color: Color32, rounded: bool) -> egui::Frame {
+    egui::Frame::new()
+        .fill(color.gamma_multiply(if v.dark_mode { 0.24 } else { 0.16 }))
+        .stroke(Stroke::new(1.0, color.gamma_multiply(0.5)))
+        .corner_radius(if rounded { radius_md() } else { CornerRadius::ZERO })
+        .inner_margin(egui::Margin::symmetric(SPACE_12 as i8, SPACE_8 as i8))
+}
+
+/// Vạch dọc 1 × 16 `stroke_divider` giữa hai nhóm trong một hàng (toolbar, thanh trạng thái).
+/// Khoảng hai bên là `item_spacing.x` của hàng: 12 ở thanh trạng thái, 6 + 2 ở toolbar nút icon.
+pub fn vsep(ui: &mut Ui) {
+    let (r, _) = ui.allocate_exact_size(egui::vec2(1.0, SELECTION_PILL_H), egui::Sense::hover());
+    ui.painter().vline(r.center().x, r.y_range(), Stroke::new(1.0, colors(ui.visuals()).stroke_divider));
+}
+
 /// Áp các token vào style egui (gọi trong `style::install`, sau `set_accent`).
 pub fn apply(s: &mut egui::Style) {
     let dark = s.visuals.dark_mode;
     let c = colors(&s.visuals);
     s.spacing.button_padding = egui::vec2(PAD_BUTTON_X, 5.0);
+    // 8 giữa hai control cạnh nhau, 4 giữa hai hàng (mục Khoảng cách); nút icon liền nhau tự đặt 2
+    s.spacing.item_spacing = egui::vec2(SPACE_8, SPACE_4);
     s.spacing.interact_size.y = CONTROL_H;
     s.spacing.menu_margin = egui::Margin::same(INSET_FLYOUT);
     let r = radius_md();
@@ -334,11 +354,10 @@ pub fn apply(s: &mut egui::Style) {
     }
     w.noninteractive.fg_stroke.color = c.text_primary;
     w.inactive.fg_stroke.color = c.text_primary;
-    // Không viền khi nghỉ: egui dùng chung viền này cho nút, ô nhập và hàng đang chọn
-    // (`selectable_label`), nên viền ở đây sẽ đóng khung cả hàng được chọn trong danh sách.
-    // Viền 1 `stroke_divider` của nút thường và viền `stroke_field` của ô nhập do helper vẽ
-    // (`field_frame`; nút: sắp có), cho tới khi egui có theme theo từng widget.
-    w.inactive.bg_stroke = Stroke::NONE;
+    // Viền khi nghỉ = `stroke_field` (≥ 3:1): ô nhập, ComboBox, checkbox, radio và nút egui
+    // thường đều có viền như Win11. egui dùng chung viền này cho hàng đang chọn của
+    // `selectable_label`, nên các app dùng `check::option` (không viền) thay cho nó.
+    w.inactive.bg_stroke = Stroke::new(1.0, c.stroke_field);
     w.hovered.bg_stroke = Stroke::new(1.0, c.stroke_control_hover);
     w.active.weak_bg_fill = c.fill_control_pressed;
     s.visuals.weak_text_color = Some(c.text_secondary);
@@ -367,9 +386,10 @@ mod tests {
             let mut s = egui::Style { visuals: if dark { Visuals::dark() } else { Visuals::light() }, ..Default::default() };
             apply(&mut s);
             assert_eq!(s.spacing.interact_size.y, CONTROL_H);
+            assert_eq!(s.spacing.item_spacing, egui::vec2(SPACE_8, SPACE_4));
             assert_eq!(s.spacing.button_padding.x, PAD_BUTTON_X);
             assert_eq!(s.visuals.widgets.inactive.corner_radius, radius_md());
-            assert_eq!(s.visuals.widgets.inactive.bg_stroke, Stroke::NONE);
+            assert_eq!(s.visuals.widgets.inactive.bg_stroke, Stroke::new(1.0, colors(&s.visuals).stroke_field));
             assert_eq!(s.visuals.weak_text_color, Some(colors(&s.visuals).text_secondary));
             assert_eq!(colors(&s.visuals).surface_title, crate::style::title_fill(&s.visuals));
         }

@@ -26,6 +26,7 @@ pub enum Icon {
     Back,
     Forward,
     Up,
+    Down,
     Refresh,
     Plus,
     Close,
@@ -105,6 +106,32 @@ fn arc(m: &M, cx: f32, cy: f32, r: f32, a0: f32, a1: f32) -> Vec<Pos2> {
         .collect()
 }
 
+/// Làm mới: vòng tròn hở ở góc trên phải, chạy theo chiều kim đồng hồ, đầu mũi tên ở đỉnh chỉ
+/// sang phải vào chỗ hở (như Fluent). Trả về (thân, đầu).
+fn refresh_shape(m: &M) -> (Vec<Pos2>, Vec<Pos2>) {
+    use std::f32::consts::PI;
+    let (cx, cy, r) = (0.5, 0.54, 0.36);
+    let body = arc(m, cx, cy, r, -PI / 2.0 + 1.0, 1.5 * PI);
+    // the head sits on the end of the arc (the top), pointing along it
+    let tip = (cx + 0.05, cy - r);
+    let head = vec![m.p(tip.0 - 0.13, tip.1 - 0.13), m.p(tip.0, tip.1), m.p(tip.0 - 0.13, tip.1 + 0.13)];
+    (body, head)
+}
+
+/// Con mắt (như wmarkdown): hai mí hình hạnh nhân, tròng và con ngươi. Trả về (mí trên, mí dưới).
+fn eye_lids(m: &M) -> (Vec<Pos2>, Vec<Pos2>) {
+    let lid = |up: bool| -> Vec<Pos2> {
+        (0..=16)
+            .map(|i| {
+                let t = i as f32 / 16.0;
+                let h = 0.30 * (std::f32::consts::PI * t).sin();
+                m.p(0.06 + 0.88 * t, if up { 0.5 - h } else { 0.5 + h })
+            })
+            .collect()
+    };
+    (lid(true), lid(false))
+}
+
 // ---------------------------------------------------------------------------------------------
 // Icon nét cho giao diện
 
@@ -123,10 +150,14 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(p, vec![m.p(0.5, 0.85), m.p(0.5, 0.15)], s);
             line(p, vec![m.p(0.2, 0.45), m.p(0.5, 0.15), m.p(0.8, 0.45)], s);
         }
+        Icon::Down => {
+            line(p, vec![m.p(0.5, 0.15), m.p(0.5, 0.85)], s);
+            line(p, vec![m.p(0.2, 0.55), m.p(0.5, 0.85), m.p(0.8, 0.55)], s);
+        }
         Icon::Refresh => {
-            line(p, arc(&m, 0.5, 0.5, 0.36, -1.2, 4.2), s);
-            let tip = m.p(0.5 + 0.36 * (-1.2f32).cos(), 0.5 + 0.36 * (-1.2f32).sin());
-            line(p, vec![tip + vec2(-m.s(0.22), -m.s(0.05)), tip, tip + vec2(-m.s(0.02), m.s(0.22))], s);
+            let (body, head) = refresh_shape(&m);
+            line(p, body, s);
+            line(p, head, s);
         }
         Icon::Plus => {
             line(p, vec![m.p(0.5, 0.15), m.p(0.5, 0.85)], s);
@@ -209,9 +240,6 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             p.rect_stroke(m.r(0.06, 0.12, 0.94, 0.7), m.s(0.06), s, egui::StrokeKind::Middle);
             line(p, vec![m.p(0.5, 0.7), m.p(0.5, 0.86)], s);
             line(p, vec![m.p(0.3, 0.88), m.p(0.7, 0.88)], s);
-            if icon == Icon::Desktop {
-                p.rect_filled(m.r(0.06, 0.12, 0.94, 0.7).shrink(m.s(0.08)), 0.0, Color32::from_rgb(0x3A, 0x8D, 0xDE).gamma_multiply(0.7));
-            }
         }
         Icon::Documents | Icon::Open => {
             line(p, vec![m.p(0.62, 0.06), m.p(0.2, 0.06), m.p(0.2, 0.94), m.p(0.8, 0.94), m.p(0.8, 0.24), m.p(0.62, 0.06), m.p(0.62, 0.24), m.p(0.8, 0.24)], s);
@@ -274,9 +302,11 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(p, vec![m.p(0.3, 0.3), m.p(0.3, 0.12), m.p(0.88, 0.12), m.p(0.88, 0.7), m.p(0.7, 0.7)], s1);
         }
         Icon::Eye => {
-            line(p, arc(&m, 0.5, 1.05, 0.7, -2.3, -0.84), s);
-            line(p, arc(&m, 0.5, -0.05, 0.7, 0.84, 2.3), s);
-            p.circle_filled(m.p(0.5, 0.5), m.s(0.15), color);
+            let (up, down) = eye_lids(&m);
+            line(p, up, s);
+            line(p, down, s);
+            p.circle_stroke(m.p(0.5, 0.5), m.s(0.16), s);
+            p.circle_filled(m.p(0.5, 0.5), m.s(0.06), color);
         }
         Icon::Check => {
             line(p, vec![m.p(0.15, 0.52), m.p(0.4, 0.76), m.p(0.86, 0.26)], s);
@@ -303,22 +333,6 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(p, vec![m.p(0.44, 0.56), m.p(0.14, 0.86)], s);
         }
     }
-}
-
-/// Màu riêng cho icon sidebar (giống Win11: mỗi thư mục đặc biệt một màu).
-pub fn accent_of(icon: Icon) -> Option<Color32> {
-    Some(match icon {
-        Icon::Home => Color32::from_rgb(0xE8, 0xA3, 0x3D),
-        Icon::Desktop => Color32::from_rgb(0x3A, 0x8D, 0xDE),
-        Icon::Documents => Color32::from_rgb(0x5B, 0x8F, 0xD6),
-        Icon::Downloads => Color32::from_rgb(0x2E, 0xA0, 0x6B),
-        Icon::Pictures => Color32::from_rgb(0x3B, 0x9C, 0xD9),
-        Icon::Music => Color32::from_rgb(0xE0, 0x6C, 0x4C),
-        Icon::Videos => Color32::from_rgb(0x8B, 0x5C, 0xD6),
-        Icon::Pc | Icon::Drive => Color32::from_rgb(0x6E, 0x86, 0x9C),
-        Icon::Trash => Color32::from_rgb(0x8A, 0x8A, 0x8A),
-        _ => return None,
-    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -370,7 +384,7 @@ pub fn paint_color(p: &Painter, rect: Rect, icon: Icon, fg: Color32, dark: bool)
             line(p, vec![m.p(0.74, 0.12), m.p(0.94, 0.12)], sb);
             line(p, vec![m.p(0.74, 0.88), m.p(0.94, 0.88)], sb);
         }
-        Icon::Delete => {
+        Icon::Delete | Icon::Trash => {
             let body = vec![m.p(0.2, 0.22), m.p(0.27, 0.92), m.p(0.73, 0.92), m.p(0.8, 0.22)];
             poly(p, body.clone(), tint(blue), Stroke::NONE);
             line(p, body, s);
@@ -401,10 +415,14 @@ pub fn paint_color(p: &Painter, rect: Rect, icon: Icon, fg: Color32, dark: bool)
             line(p, vec![m.p(0.22, 0.36), m.p(0.4, 0.5), m.p(0.22, 0.64)], sb);
             line(p, vec![m.p(0.48, 0.66), m.p(0.74, 0.66)], s);
         }
+        // the iris looks: tinted blue, blue ring and pupil; the lids stay
         Icon::Eye => {
-            line(p, arc(&m, 0.5, 1.05, 0.7, -2.3, -0.84), s);
-            line(p, arc(&m, 0.5, -0.05, 0.7, 0.84, 2.3), s);
-            p.circle_filled(m.p(0.5, 0.5), m.s(0.17), blue);
+            let (up, down) = eye_lids(&m);
+            line(p, up, s);
+            line(p, down, s);
+            p.circle_filled(m.p(0.5, 0.5), m.s(0.16), tint(blue));
+            p.circle_stroke(m.p(0.5, 0.5), m.s(0.16), sb);
+            p.circle_filled(m.p(0.5, 0.5), m.s(0.06), blue);
         }
         Icon::Apps => {
             for (i, (x, y)) in [(0.12, 0.12), (0.56, 0.12), (0.12, 0.56), (0.56, 0.56)].into_iter().enumerate() {
@@ -446,6 +464,110 @@ pub fn paint_color(p: &Painter, rect: Rect, icon: Icon, fg: Color32, dark: bool)
         Icon::PreviewPane => {
             p.rect_stroke(m.r(0.08, 0.15, 0.92, 0.85), m.s(0.08), s, egui::StrokeKind::Middle);
             p.rect_filled(m.r(0.6, 0.15, 0.92, 0.85), m.s(0.06), blue);
+        }
+        // the arrow of a move or reload: the head is what moves (the accent)
+        Icon::Back | Icon::Forward => {
+            let (a, b) = if icon == Icon::Back { (0.85, 0.15) } else { (0.15, 0.85) };
+            let h = if icon == Icon::Back { 0.45 } else { 0.55 };
+            line(p, vec![m.p(a, 0.5), m.p(b, 0.5)], s);
+            line(p, vec![m.p(h, 0.2), m.p(b, 0.5), m.p(h, 0.8)], sb);
+        }
+        Icon::Up => {
+            line(p, vec![m.p(0.5, 0.85), m.p(0.5, 0.15)], s);
+            line(p, vec![m.p(0.2, 0.45), m.p(0.5, 0.15), m.p(0.8, 0.45)], sb);
+        }
+        Icon::Down => {
+            line(p, vec![m.p(0.5, 0.15), m.p(0.5, 0.85)], s);
+            line(p, vec![m.p(0.2, 0.55), m.p(0.5, 0.85), m.p(0.8, 0.55)], sb);
+        }
+        Icon::Refresh => {
+            let (body, head) = refresh_shape(&m);
+            line(p, body, s);
+            line(p, head, sb);
+        }
+        // the lens is what looks
+        Icon::Search => {
+            p.circle_filled(m.p(0.42, 0.42), m.s(0.28), tint(blue));
+            p.circle_stroke(m.p(0.42, 0.42), m.s(0.28), sb);
+            line(p, vec![m.p(0.62, 0.62), m.p(0.9, 0.9)], s);
+        }
+        Icon::Check => {
+            line(p, vec![m.p(0.15, 0.52), m.p(0.4, 0.76), m.p(0.86, 0.26)], sb);
+        }
+        // places (sidebar, This PC): the same two tones, never a colour of their own
+        Icon::Home => {
+            line(p, vec![m.p(0.08, 0.5), m.p(0.5, 0.12), m.p(0.92, 0.5)], s);
+            line(p, vec![m.p(0.2, 0.4), m.p(0.2, 0.9), m.p(0.8, 0.9), m.p(0.8, 0.4)], s);
+            let door = m.r(0.42, 0.62, 0.58, 0.9);
+            p.rect_filled(door, 0.0, tint(blue));
+            p.rect_stroke(door, 0.0, sb, egui::StrokeKind::Middle);
+        }
+        Icon::Desktop | Icon::Pc => {
+            let screen = m.r(0.06, 0.12, 0.94, 0.7);
+            p.rect_filled(screen, m.s(0.06), tint(blue));
+            p.rect_stroke(screen, m.s(0.06), sb, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.5, 0.7), m.p(0.5, 0.86)], s);
+            line(p, vec![m.p(0.3, 0.88), m.p(0.7, 0.88)], s);
+        }
+        Icon::Documents => {
+            line(p, vec![m.p(0.62, 0.06), m.p(0.2, 0.06), m.p(0.2, 0.94), m.p(0.8, 0.94), m.p(0.8, 0.24), m.p(0.62, 0.06), m.p(0.62, 0.24), m.p(0.8, 0.24)], s);
+            for y in [0.45, 0.6, 0.75] {
+                line(p, vec![m.p(0.33, y), m.p(0.67, y)], Stroke::new(w * 0.8, blue));
+            }
+        }
+        Icon::Downloads => {
+            line(p, vec![m.p(0.5, 0.08), m.p(0.5, 0.66)], sb);
+            line(p, vec![m.p(0.26, 0.42), m.p(0.5, 0.66), m.p(0.74, 0.42)], sb);
+            line(p, vec![m.p(0.12, 0.88), m.p(0.88, 0.88)], s);
+        }
+        Icon::Pictures => {
+            let frame = m.r(0.06, 0.15, 0.94, 0.85);
+            p.rect_stroke(frame, m.s(0.08), s, egui::StrokeKind::Middle);
+            let hill = vec![m.p(0.14, 0.78), m.p(0.4, 0.45), m.p(0.58, 0.65), m.p(0.7, 0.52), m.p(0.86, 0.75)];
+            line(p, hill, sb);
+            p.circle_filled(m.p(0.7, 0.32), m.s(0.07), blue);
+        }
+        Icon::Music => {
+            p.circle_filled(m.p(0.28, 0.78), m.s(0.13), blue);
+            p.circle_filled(m.p(0.72, 0.68), m.s(0.13), blue);
+            line(p, vec![m.p(0.39, 0.78), m.p(0.39, 0.2), m.p(0.83, 0.1), m.p(0.83, 0.68)], s);
+        }
+        Icon::Videos => {
+            let body = m.r(0.06, 0.2, 0.7, 0.8);
+            p.rect_filled(body, m.s(0.08), tint(blue));
+            p.rect_stroke(body, m.s(0.08), s, egui::StrokeKind::Middle);
+            poly(p, vec![m.p(0.72, 0.42), m.p(0.94, 0.26), m.p(0.94, 0.74), m.p(0.72, 0.58)], Color32::TRANSPARENT, sb);
+        }
+        Icon::Drive => {
+            p.rect_stroke(m.r(0.06, 0.28, 0.94, 0.72), m.s(0.1), s, egui::StrokeKind::Middle);
+            p.circle_filled(m.p(0.78, 0.5), m.s(0.07), blue);
+            line(p, vec![m.p(0.18, 0.5), m.p(0.5, 0.5)], s);
+        }
+        // views: the selected tile / the bullets
+        Icon::ViewIcons => {
+            for (i, (x, y)) in [(0.1, 0.1), (0.55, 0.1), (0.1, 0.55), (0.55, 0.55)].into_iter().enumerate() {
+                let r = m.r(x, y, x + 0.35, y + 0.35);
+                if i == 0 {
+                    p.rect_filled(r, m.s(0.06), tint(blue));
+                    p.rect_stroke(r, m.s(0.06), sb, egui::StrokeKind::Middle);
+                } else {
+                    p.rect_stroke(r, m.s(0.06), s, egui::StrokeKind::Middle);
+                }
+            }
+        }
+        Icon::ViewDetails => {
+            for y in [0.2, 0.5, 0.8] {
+                p.circle_filled(m.p(0.14, y), m.s(0.07), blue);
+                line(p, vec![m.p(0.32, y), m.p(0.9, y)], s);
+            }
+        }
+        Icon::ViewTree => {
+            p.circle_filled(m.p(0.14, 0.2), m.s(0.07), blue);
+            line(p, vec![m.p(0.32, 0.2), m.p(0.9, 0.2)], s);
+            line(p, vec![m.p(0.14, 0.3), m.p(0.14, 0.8), m.p(0.3, 0.8)], sb);
+            line(p, vec![m.p(0.14, 0.5), m.p(0.3, 0.5)], sb);
+            line(p, vec![m.p(0.44, 0.5), m.p(0.9, 0.5)], s);
+            line(p, vec![m.p(0.44, 0.8), m.p(0.9, 0.8)], s);
         }
         _ => paint(p, rect, icon, fg),
     }
@@ -628,12 +750,15 @@ pub fn paint_file(p: &Painter, rect: Rect, kind: FileKind, ext: &str, dark: bool
 
 /// Nút chỉ có icon (toolbar). `active` = đang bật (toggle).
 pub fn button(ui: &mut Ui, icon: Icon, tip: &str, active: bool) -> Response {
-    let size = vec2(32.0, 30.0);
+    let size = vec2(crate::tokens::ICON_BUTTON_W, crate::tokens::CONTROL_H);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     if ui.is_rect_visible(rect) {
-        let v = ui.style().interact_selectable(&resp, active);
-        if resp.hovered() || active || resp.is_pointer_button_down_on() {
-            ui.painter().rect_filled(rect, 5.0, v.weak_bg_fill);
+        // bật (pane đang mở, chế độ đang chọn): subtle_selected, như mọi app (không tô màu nhấn)
+        if let Some(f) = subtle_fill(ui, &resp, active) {
+            ui.painter().rect_filled(rect, crate::tokens::RADIUS_MD, f);
+        }
+        if resp.has_focus() {
+            crate::tokens::paint_focus(ui, rect, crate::tokens::RADIUS_MD);
         }
         let ir = Rect::from_center_size(rect.center(), vec2(16.0, 16.0));
         if ui.is_enabled() {
@@ -645,16 +770,36 @@ pub fn button(ui: &mut Ui, icon: Icon, tip: &str, active: bool) -> Response {
     resp.on_hover_text(tip)
 }
 
+/// Nền của nút nhẹ (Subtle): rê `subtle_hover`, nhấn `subtle_pressed`, bật `subtle_selected`, còn lại không nền.
+pub fn subtle_fill(ui: &Ui, resp: &Response, on: bool) -> Option<egui::Color32> {
+    let c = crate::tokens::colors(ui.visuals());
+    if !ui.is_enabled() {
+        return on.then_some(c.subtle_selected);
+    }
+    if resp.is_pointer_button_down_on() {
+        Some(c.subtle_pressed)
+    } else if on {
+        Some(c.subtle_selected)
+    } else if resp.hovered() {
+        Some(c.subtle_hover)
+    } else {
+        None
+    }
+}
+
 /// Nút icon + chữ (thanh lệnh kiểu Win11), có thể kèm mũi tên thả xuống.
+/// Lề 8 hai bên, icon 16, icon → chữ 8, chữ → chevron 6, chevron 10.
 pub fn text_button(ui: &mut Ui, icon: Icon, text: &str, dropdown: bool) -> Response {
     let font = egui::TextStyle::Button.resolve(ui.style());
     let galley = ui.painter().layout_no_wrap(text.to_string(), font, ui.visuals().text_color());
-    let w = 8.0 + 16.0 + 6.0 + galley.size().x + if dropdown { 16.0 } else { 0.0 } + 8.0;
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click());
+    let w = 8.0 + 16.0 + 8.0 + galley.size().x + if dropdown { 6.0 + 10.0 } else { 0.0 } + 8.0;
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, crate::tokens::CONTROL_H), Sense::click());
     if ui.is_rect_visible(rect) {
-        let v = ui.style().interact(&resp);
-        if resp.hovered() || resp.is_pointer_button_down_on() {
-            ui.painter().rect_filled(rect, 5.0, v.weak_bg_fill);
+        if let Some(f) = subtle_fill(ui, &resp, false) {
+            ui.painter().rect_filled(rect, crate::tokens::RADIUS_MD, f);
+        }
+        if resp.has_focus() {
+            crate::tokens::paint_focus(ui, rect, crate::tokens::RADIUS_MD);
         }
         let col = if ui.is_enabled() { ui.visuals().text_color() } else { ui.visuals().weak_text_color().gamma_multiply(0.6) };
         let ir = Rect::from_center_size(pos2(rect.min.x + 16.0, rect.center().y), vec2(16.0, 16.0));
@@ -663,9 +808,9 @@ pub fn text_button(ui: &mut Ui, icon: Icon, text: &str, dropdown: bool) -> Respo
         } else {
             paint(ui.painter(), ir, icon, col);
         }
-        ui.painter().galley(pos2(ir.max.x + 6.0, rect.center().y - galley.size().y / 2.0), galley, col);
+        ui.painter().galley(pos2(ir.max.x + 8.0, rect.center().y - galley.size().y / 2.0), galley, col);
         if dropdown {
-            let cr = Rect::from_center_size(pos2(rect.max.x - 14.0, rect.center().y), vec2(9.0, 9.0));
+            let cr = Rect::from_center_size(pos2(rect.max.x - 8.0 - 5.0, rect.center().y), vec2(10.0, 10.0));
             paint(ui.painter(), cr, Icon::ChevronDown, col);
         }
     }
@@ -719,7 +864,8 @@ pub fn folder(ui: &Ui, rect: Rect) {
 /// Icon một địa điểm (Home, Downloads, This PC…): theo theme, dự phòng icon nét.
 pub fn place(ui: &Ui, rect: Rect, icon: Icon) {
     if !paint_theme(ui, rect, theme_names(icon)) {
-        paint(ui.painter(), rect, icon, accent_of(icon).unwrap_or(ui.visuals().text_color()));
+        let fg = crate::tokens::colors(ui.visuals()).text_primary;
+        paint_color(ui.painter(), rect, icon, fg, ui.visuals().dark_mode);
     }
 }
 
@@ -771,28 +917,30 @@ pub fn file(ui: &Ui, rect: Rect, kind: FileKind, ext: &str) {
 }
 
 pub fn side_row(ui: &mut Ui, icon: Icon, text: &str, selected: bool, indent: f32) -> Response {
-    // Icon nét có màu riêng cho từng mục (tự vẽ), không lấy theo icon theme
+    // hai màu như mọi icon lệnh: nét màu chữ, phần nhấn xanh; không màu riêng từng mục
     side_row_custom(ui, text, selected, indent, false, |ui, r| {
-        paint(ui.painter(), r.shrink(1.0), icon, accent_of(icon).unwrap_or(ui.visuals().text_color()))
+        let fg = crate::tokens::colors(ui.visuals()).text_primary;
+        paint_color(ui.painter(), r.shrink(1.0), icon, fg, ui.visuals().dark_mode)
     })
 }
 
 /// Hàng sidebar với icon tuỳ ý (`paint_icon` vẽ vào ô 18×18); `pinned` vẽ đinh ghim mờ bên phải.
 pub fn side_row_custom(ui: &mut Ui, text: &str, selected: bool, indent: f32, pinned: bool, paint_icon: impl FnOnce(&Ui, Rect)) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click_and_drag());
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), crate::tokens::ROW_H), Sense::click_and_drag());
     if ui.is_rect_visible(rect) {
-        let v = ui.style().interact_selectable(&resp, selected);
-        if selected || resp.hovered() {
-            ui.painter().rect_filled(rect, 5.0, v.weak_bg_fill);
+        if let Some(f) = subtle_fill(ui, &resp, selected) {
+            ui.painter().rect_filled(rect, crate::tokens::RADIUS_MD, f);
         }
         if selected {
-            let bar = Rect::from_min_size(pos2(rect.min.x + 1.0, rect.center().y - 8.0), vec2(3.0, 16.0));
-            ui.painter().rect_filled(bar, 2.0, ui.visuals().selection.stroke.color);
+            crate::tokens::paint_selection_pill(ui, rect);
+        }
+        if resp.has_focus() {
+            crate::tokens::paint_focus(ui, rect, crate::tokens::RADIUS_MD);
         }
         let ir = Rect::from_center_size(pos2(rect.min.x + 18.0 + indent, rect.center().y), vec2(18.0, 18.0));
         paint_icon(ui, ir);
         let right = if pinned { rect.max.x - 26.0 } else { rect.max.x - 6.0 };
-        let text_rect = Rect::from_min_max(pos2(ir.max.x + 10.0, rect.min.y), pos2(right, rect.max.y));
+        let text_rect = Rect::from_min_max(pos2(ir.max.x + 8.0, rect.min.y), pos2(right, rect.max.y));
         let galley = ui.painter().layout(
             text.to_string(),
             egui::TextStyle::Body.resolve(ui.style()),
@@ -801,7 +949,7 @@ pub fn side_row_custom(ui: &mut Ui, text: &str, selected: bool, indent: f32, pin
         );
         ui.painter().with_clip_rect(text_rect).galley(pos2(text_rect.min.x, rect.center().y - galley.size().y / 2.0), galley, ui.visuals().text_color());
         if pinned {
-            let pr = Rect::from_center_size(pos2(rect.max.x - 14.0, rect.center().y), vec2(13.0, 13.0));
+            let pr = Rect::from_center_size(pos2(rect.max.x - 14.0, rect.center().y), vec2(14.0, 14.0));
             paint(ui.painter(), pr, Icon::Pin, ui.visuals().weak_text_color());
         }
     }

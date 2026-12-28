@@ -361,7 +361,40 @@ pub fn dialog_window(ctx: &egui::Context, id: &str, title: &str, size: [f32; 2],
         .with_min_inner_size([size[0].min(260.0), size[1].min(160.0)])
         .with_decorations(true);
     ctx.show_viewport_immediate(vid, builder, |ui, _class| {
-        egui::CentralPanel::default().show(ui, |ui| add(ui));
+        // Dialog: lề trong 16 (design language, **Dialog**)
+        let frame = egui::Frame::new()
+            .fill(ui.visuals().panel_fill)
+            .inner_margin(crate::tokens::margin_dialog());
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| add(ui));
         !ui.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape))
     })
+}
+
+/// Thân hộp thoại (design language, **Dialog**): nội dung từ trên xuống, hàng nút **bám đáy phải**
+/// (cách lề dưới 16, cách nội dung ≥ 16, nút cách nhau 8). `buttons` nhận ui `right_to_left`:
+/// thêm **Huỷ trước** (nằm phải cùng), rồi nút chính.
+pub fn dialog_body(ui: &mut Ui, content: impl FnOnce(&mut Ui), buttons: impl FnOnce(&mut Ui)) {
+    use crate::tokens::{CONTROL_H, SPACE_16, SPACE_8};
+    let w = ui.available_width();
+    ui.with_layout(egui::Layout::bottom_up(egui::Align::Max), |ui| {
+        ui.allocate_ui_with_layout(egui::vec2(w, CONTROL_H), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = SPACE_8;
+            buttons(ui);
+        });
+        ui.add_space(SPACE_16 - ui.spacing().item_spacing.y);
+        ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_width(w);
+            content(ui);
+        });
+    });
+}
+
+/// Hàng nút ở đáy phải của hộp thoại (design language, **Dialog**): cách nội dung 16, nút
+/// cách nhau 8. `add` nhận ui `right_to_left`: thêm **Huỷ trước** (nằm phải cùng), rồi nút chính.
+pub fn dialog_buttons(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    ui.add_space(crate::tokens::SPACE_16);
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = crate::tokens::SPACE_8;
+        add(ui);
+    });
 }

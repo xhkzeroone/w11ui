@@ -3,7 +3,7 @@
 
 use std::fs;
 
-use egui::{vec2, Color32, FontId, Stroke, Visuals};
+use egui::{Color32, FontId, Stroke, Visuals};
 
 /// Màu nhấn mặc định kiểu Windows 11.
 pub const WIN_BLUE_LIGHT: Color32 = Color32::from_rgb(0x00, 0x5F, 0xB8);
@@ -45,7 +45,7 @@ pub fn install(ctx: &egui::Context, opts: &Options) {
     let accent = opts.accent.or_else(kde_accent);
     let body = opts.body_size;
     ctx.all_styles_mut(|s| {
-        s.spacing.item_spacing = vec2(6.0, 4.0);
+        // item_spacing: đặt trong tokens::apply (8 × 4)
         set_accent(&mut s.visuals, accent);
         // khoảng cách, cỡ control, bo góc, màu chữ/viền/trạng thái: xem `tokens`
         crate::tokens::apply(s);

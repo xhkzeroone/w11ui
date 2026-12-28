@@ -90,12 +90,12 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
         }
         let rect = Rect::from_min_max(pos2(full.min.x, full.min.y + 6.0), full.max);
         let painter = ui.painter();
-        let r = CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 };
+        let r = CornerRadius { nw: crate::tokens::RADIUS_LG as u8, ne: crate::tokens::RADIUS_LG as u8, sw: 0, se: 0 };
         if is_active {
             painter.rect_filled(rect, r, ui.visuals().panel_fill);
             paint_feet(painter, rect, ui.visuals().panel_fill);
         } else if resp.hovered() {
-            painter.rect_filled(rect.shrink2(vec2(2.0, 3.0)), 6.0, ui.visuals().widgets.hovered.weak_bg_fill);
+            painter.rect_filled(rect.shrink2(vec2(2.0, 3.0)), crate::tokens::RADIUS_MD, crate::tokens::colors(ui.visuals()).subtle_hover);
         } else if i + 1 != active && i + 1 < tabs.len() {
             // vạch ngăn giữa các tab không hoạt động
             let x = rect.max.x - 0.5;
@@ -115,7 +115,13 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
             }
             TabIcon::Line(icon, c) => {
                 if !icons::paint_theme(ui, ir, icons::theme_names(*icon)) {
-                    icons::paint(painter, ir, *icon, c.unwrap_or(ui.visuals().text_color()));
+                    match c {
+                        Some(c) => icons::paint(painter, ir, *icon, *c),
+                        None => {
+                            let fg = crate::tokens::colors(ui.visuals()).text_primary;
+                            icons::paint_color(painter, ir, *icon, fg, ui.visuals().dark_mode)
+                        }
+                    }
                 }
                 text_x = ir.max.x + 8.0;
             }
@@ -124,7 +130,8 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
                 text_x = ir.max.x + 8.0;
             }
         }
-        let close_rect = Rect::from_center_size(pos2(rect.max.x - 16.0, rect.center().y), vec2(22.0, 22.0));
+        // nút × gọn 24 × 24 bo 4 (IconButton bản gọn)
+        let close_rect = Rect::from_center_size(pos2(rect.max.x - 18.0, rect.center().y), vec2(24.0, 24.0));
         let text_rect = Rect::from_min_max(pos2(text_x, rect.min.y), pos2(close_rect.min.x - 2.0, rect.max.y));
         let col = if is_active { ui.visuals().strong_text_color() } else { ui.visuals().text_color() };
         let galley = painter.layout_no_wrap(tab.title.to_string(), egui::TextStyle::Body.resolve(ui.style()), col);
@@ -138,9 +145,9 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
             ui.painter().circle_filled(close_rect.center(), 3.5, ui.visuals().text_color());
         } else if closable && (is_active || hot) {
             if cresp.hovered() {
-                ui.painter().rect_filled(close_rect, 4.0, ui.visuals().widgets.hovered.weak_bg_fill);
+                ui.painter().rect_filled(close_rect, crate::tokens::RADIUS_SM, crate::tokens::colors(ui.visuals()).subtle_hover);
             }
-            icons::paint(ui.painter(), close_rect.shrink(6.0), Icon::Close, ui.visuals().text_color());
+            icons::paint(ui.painter(), Rect::from_center_size(close_rect.center(), vec2(10.0, 10.0)), Icon::Close, ui.visuals().text_color());
         }
         if closable && (cresp.clicked() || resp.middle_clicked()) {
             ev.push(TabEvent::Close(i));
@@ -199,7 +206,7 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
     let (full, resp) = ui.allocate_exact_size(vec2(plus_w, h), Sense::click());
     let rect = Rect::from_center_size(pos2(full.center().x, full.center().y + 3.0), vec2(30.0, 28.0));
     if resp.hovered() {
-        ui.painter().rect_filled(rect, 5.0, ui.visuals().widgets.hovered.weak_bg_fill);
+        ui.painter().rect_filled(rect, crate::tokens::RADIUS_MD, crate::tokens::colors(ui.visuals()).subtle_hover);
     }
     icons::paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(14.0, 14.0)), Icon::Plus, ui.visuals().text_color());
     if resp.on_hover_text(t!("w11ui.new_tab").as_ref()).clicked() {
@@ -212,7 +219,7 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
 /// Hai "chân" bo cong ở góc dưới của tab đang chọn (như Windows 11 / Chrome): tab loe ra
 /// nối mềm vào phần nội dung bên dưới.
 fn paint_feet(painter: &egui::Painter, rect: Rect, fill: egui::Color32) {
-    const R: f32 = 7.0;
+    const R: f32 = crate::tokens::RADIUS_LG;
     const N: usize = 10;
     let y = rect.max.y;
     for (x, dir) in [(rect.min.x, -1.0f32), (rect.max.x, 1.0f32)] {

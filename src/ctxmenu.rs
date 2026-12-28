@@ -32,7 +32,7 @@ fn text_color(ui: &Ui, enabled: bool) -> Color32 {
 }
 
 fn hover_fill(ui: &Ui) -> Color32 {
-    if ui.visuals().dark_mode { Color32::from_white_alpha(14) } else { Color32::from_black_alpha(12) }
+    crate::tokens::colors(ui.visuals()).subtle_hover
 }
 
 /// Một hàng menu tự vẽ. `paint_icon` vẽ vào ô 16×16 bên trái; `arrow` vẽ mũi tên menu con.
@@ -138,7 +138,7 @@ pub fn icon_bar(ui: &mut Ui, items: &[(Icon, &str, bool)]) -> Option<usize> {
         if *enabled && resp.hovered() {
             ui.painter().rect_filled(r, 4.0, hover_fill(ui));
         }
-        let ir = Rect::from_center_size(r.center(), vec2(17.0, 17.0));
+        let ir = Rect::from_center_size(r.center(), vec2(16.0, 16.0));
         if *enabled {
             icons::paint_color(ui.painter(), ir, *icon, text_color(ui, true), ui.visuals().dark_mode);
         } else {
