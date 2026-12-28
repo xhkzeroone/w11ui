@@ -245,9 +245,18 @@ pub fn status_bar<R>(ui: &mut Ui, id: impl egui::AsIdSalt, add: impl FnOnce(&mut
 /// Thanh tiêu đề đơn giản chỉ có chữ (cho app không dùng tab).
 pub fn simple_title_bar(ui: &mut Ui, id: &str, title: &str) {
     title_bar(ui, id, |ui| {
-        ui.add_space(8.0);
-        ui.label(egui::RichText::new(title).size(12.5));
+        ui.add_space(6.0);
+        let focused = ui.ctx().input(|i| i.viewport().focused.unwrap_or(true));
+        let c = crate::tokens::colors(ui.visuals());
+        title_text(ui, title, if focused { c.text_primary } else { c.text_secondary });
     });
+}
+
+/// Chữ tiêu đề cửa sổ (TEXT_SMALL), nằm giữa chiều cao thanh tiêu đề.
+fn title_text(ui: &mut Ui, title: &str, color: Color32) {
+    let font = egui::FontId::proportional(crate::tokens::TEXT_SMALL);
+    let w = ui.painter().layout_no_wrap(title.to_string(), font.clone(), color).size().x;
+    ui.add_sized(vec2(w, BAR_HEIGHT), egui::Label::new(egui::RichText::new(title).font(font).color(color)).selectable(false));
 }
 
 pub fn is_maximized(ctx: &egui::Context) -> bool {
@@ -391,24 +400,56 @@ pub fn window_frame(ui: &Ui) {
     }
 }
 
-/// Cửa sổ phụ thật của hệ thống (khung và title bar mặc định, vd. Breeze trên KDE) cho các
-/// hộp thoại như Giới thiệu, Phím tắt, Thuộc tính. Gọi mỗi khung hình khi hộp thoại đang mở;
-/// trả `false` khi người dùng đóng nó (nút X của khung, hoặc Esc).
+/// Cửa sổ phụ thật (một viewport riêng) cho các hộp thoại như Giới thiệu, Phím tắt, Thuộc tính,
+/// với khung tự vẽ như cửa sổ chính: thanh trên chỉ có nút Đóng (không chữ tiêu đề; `title` là tên
+/// cửa sổ cho thanh tác vụ / Alt+Tab), viền 1 px, kéo thanh tiêu đề để dời, kéo cạnh để đổi cỡ. Gọi mỗi khung hình khi
+/// hộp thoại đang mở; trả `false` khi người dùng đóng nó (nút Đóng, hoặc Esc).
 pub fn dialog_window(ctx: &egui::Context, id: &str, title: &str, size: [f32; 2], mut add: impl FnMut(&mut Ui)) -> bool {
     let vid = egui::ViewportId::from_hash_of(("w11ui_dialog", id));
     let builder = egui::ViewportBuilder::default()
         .with_title(title)
-        .with_inner_size(size)
-        .with_min_inner_size([size[0].min(260.0), size[1].min(160.0)])
-        .with_decorations(true);
+        .with_inner_size([size[0], size[1] + BAR_HEIGHT])
+        .with_min_inner_size([size[0].min(260.0), size[1].min(160.0) + BAR_HEIGHT])
+        .with_decorations(false);
     ctx.show_viewport_immediate(vid, builder, |ui, _class| {
+        dialog_title_bar(ui);
         // Dialog: lề trong 16 (design language, **Dialog**)
         let frame = egui::Frame::new()
             .fill(ui.visuals().panel_fill)
             .inner_margin(crate::tokens::margin_dialog());
         egui::CentralPanel::default().frame(frame).show(ui, |ui| add(ui));
+        window_frame(ui);
         !ui.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape))
     })
+}
+
+/// Thanh trên của hộp thoại: vùng kéo và một nút Đóng theo kiểu nút của decoration hiện tại.
+fn dialog_title_bar(ui: &mut Ui) {
+    egui::Panel::top("w11ui_dialog_title")
+        .frame(egui::Frame::new().fill(style::title_fill(ui.visuals())))
+        .show_separator_line(false)
+        .exact_size(BAR_HEIGHT)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                let style = decoration().style;
+                let close_w = match style {
+                    ButtonStyle::Windows => CONTROL_WIDTH,
+                    ButtonStyle::Breeze => BREEZE_SLOT + BREEZE_MARGIN,
+                };
+                let drag_w = ui.available_width() - close_w;
+                if drag_w > 0.0 {
+                    let drag = ui.allocate_response(vec2(drag_w, BAR_HEIGHT), Sense::click_and_drag());
+                    if drag.drag_started_by(egui::PointerButton::Primary) {
+                        ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
+                    }
+                }
+                buttons(ui, &[Button::Close], style);
+                if style == ButtonStyle::Breeze {
+                    ui.add_space(BREEZE_MARGIN);
+                }
+            });
+        });
 }
 
 /// Thân hộp thoại (design language, **Dialog**): nội dung từ trên xuống, hàng nút **bám đáy phải**
