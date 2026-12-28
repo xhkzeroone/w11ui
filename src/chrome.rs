@@ -201,6 +201,47 @@ pub fn title_bar<R>(ui: &mut Ui, id: &str, contents: impl FnOnce(&mut Ui) -> R) 
         .inner
 }
 
+/// Thanh trạng thái dưới cùng, chung mọi app: cao [`crate::tokens::STATUSBAR_H`], nền `title_fill`,
+/// vạch trên, lề trái/phải 12, chữ nhỏ, nhóm cách 12. Control bên trong cao 24 (`interact_size`),
+/// nên nền hover / chọn không chạm mép trên dưới. Nút icon: [`icons::status_button`].
+pub fn status_bar<R>(ui: &mut Ui, id: impl egui::AsIdSalt, add: impl FnOnce(&mut Ui) -> R) -> R {
+    use crate::tokens as tk;
+    egui::Panel::bottom(id)
+        .exact_size(tk::STATUSBAR_H)
+        .resizable(false)
+        // 2 under: the window's 1 px border sits inside the bar, so 24-high controls end up 4 from the
+        // line above and 4 from the border (measured)
+        .frame(egui::Frame::new().fill(style::title_fill(ui.visuals())).inner_margin(egui::Margin { bottom: 2, ..tk::margin_status() }))
+        .show_separator_line(true)
+        .show(ui, |ui| {
+            ui.horizontal_centered(|ui| {
+                ui.spacing_mut().item_spacing.x = tk::SPACE_12;
+                ui.spacing_mut().interact_size.y = tk::CONTROL_H_COMPACT;
+                ui.spacing_mut().button_padding.y = 2.0;
+                ui.style_mut().override_text_style = Some(egui::TextStyle::Small);
+                // text buttons (encoding, line ends…) are Subtle like the icon buttons: no frame,
+                // ground only on hover / press / open
+                let c = tk::colors(ui.visuals());
+                let w = &mut ui.visuals_mut().widgets;
+                w.inactive.weak_bg_fill = Color32::TRANSPARENT;
+                w.inactive.bg_stroke = Stroke::NONE;
+                w.hovered.weak_bg_fill = c.subtle_hover;
+                w.hovered.bg_stroke = Stroke::NONE;
+                w.active.weak_bg_fill = c.subtle_pressed;
+                w.active.bg_stroke = Stroke::NONE;
+                w.open.weak_bg_fill = c.subtle_selected;
+                w.open.bg_stroke = Stroke::NONE;
+                for v in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
+                    v.corner_radius = egui::CornerRadius::same(tk::RADIUS_SM as u8);
+                    v.expansion = 0.0;
+                }
+                add(ui)
+            })
+            .inner
+        })
+        .inner
+}
+
 /// Thanh tiêu đề đơn giản chỉ có chữ (cho app không dùng tab).
 pub fn simple_title_bar(ui: &mut Ui, id: &str, title: &str) {
     title_bar(ui, id, |ui| {

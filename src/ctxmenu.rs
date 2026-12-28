@@ -20,6 +20,21 @@ const TEXT_X: f32 = 40.0;
 pub const MIN_W: f32 = 250.0;
 pub const MAX_W: f32 = 350.0;
 
+/// Khung menu cho menu tự mở (vd. `egui::Area` tại vị trí chuột): khung menu của theme, bố cục
+/// `top_down_justified` như popup của egui (hàng và vạch ngăn giãn đủ bề rộng), rồi [`begin`].
+/// Menu mở bằng `Response::context_menu` / `Popup::menu` đã có sẵn những thứ này.
+pub fn panel<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    egui::Frame::menu(ui.style())
+        .show(ui, |ui| {
+            ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
+                begin(ui);
+                add(ui)
+            })
+            .inner
+        })
+        .inner
+}
+
 /// Gọi đầu tiên trong nội dung menu: độ rộng tối thiểu và khoảng cách giữa các mục.
 pub fn begin(ui: &mut Ui) {
     ui.set_min_width(MIN_W);

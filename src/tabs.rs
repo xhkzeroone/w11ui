@@ -11,6 +11,8 @@ pub enum TabIcon {
     Folder,
     /// Icon nét, kèm màu (None = màu chữ).
     Line(Icon, Option<Color32>),
+    /// Nơi điều hướng (This PC, Home…): icon khối màu như sidebar ([`icons::place`]).
+    Place(Icon),
     File(FileKind, String),
 }
 
@@ -60,7 +62,15 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
     let tab_w = (room / tabs.len().max(1) as f32).clamp(72.0, 240.0);
     let closable = tabs.len() > 1;
     let drag_id = egui::Id::unique("w11ui_tab_drag");
-    let dragging: Option<usize> = ui.ctx().data(|d| d.get_temp(drag_id));
+    // The drag is ours, not egui's: after a reorder the tab sits at another index, while egui keeps
+    // the drag on the widget at the old index (ids follow the position). So "is this tab being
+    // dragged" is `dragging == Some(i)` while the button is held, never `resp.dragged()`.
+    let held = ui.input(|i| i.pointer.primary_down());
+    let mut dragging: Option<usize> = ui.ctx().data(|d| d.get_temp(drag_id));
+    if dragging.is_some() && !held {
+        ui.ctx().data_mut(|d| d.remove::<usize>(drag_id));
+        dragging = None;
+    }
     let pointer = ui.ctx().input(|i| i.pointer.latest_pos());
     let mut rects = Vec::with_capacity(tabs.len());
     let mut ghost: Option<(usize, Rect)> = None;
@@ -72,11 +82,8 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
         if resp.drag_started_by(egui::PointerButton::Primary) {
             ui.ctx().data_mut(|d| d.insert_temp(drag_id, i));
         }
-        if resp.drag_stopped() {
-            ui.ctx().data_mut(|d| d.remove::<usize>(drag_id));
-        }
         // Kéo ra khỏi thanh tab (lên/xuống quá xa, hoặc ra ngoài cửa sổ) -> tách
-        if dragging == Some(i) && resp.dragged() {
+        if dragging == Some(i) && held {
             if let Some(p) = pointer {
                 let screen = ui.ctx().content_rect();
                 if !screen.contains(p) || p.y > full.max.y + 28.0 || p.y < full.min.y - 20.0 {
@@ -85,16 +92,19 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
                 }
             }
         }
-        if dragging == Some(i) && resp.dragged() {
+        if dragging == Some(i) && held {
             ghost = Some((i, full));
         }
+        // while a tab is dragged (also once torn off) no tab lights up: egui still "hovers" the
+        // widget in the old slot
+        let hovered = resp.hovered() && dragging.is_none() && ui.ctx().dragged_id().is_none();
         let rect = Rect::from_min_max(pos2(full.min.x, full.min.y + 6.0), full.max);
         let painter = ui.painter();
         let r = CornerRadius { nw: crate::tokens::RADIUS_LG as u8, ne: crate::tokens::RADIUS_LG as u8, sw: 0, se: 0 };
         if is_active {
             painter.rect_filled(rect, r, ui.visuals().panel_fill);
             paint_feet(painter, rect, ui.visuals().panel_fill);
-        } else if resp.hovered() {
+        } else if hovered {
             painter.rect_filled(rect.shrink2(vec2(2.0, 3.0)), crate::tokens::RADIUS_MD, crate::tokens::colors(ui.visuals()).subtle_hover);
         } else if i + 1 != active && i + 1 < tabs.len() {
             // vạch ngăn giữa các tab không hoạt động
@@ -111,6 +121,10 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
             TabIcon::None => {}
             TabIcon::Folder => {
                 icons::folder(ui, ir);
+                text_x = ir.max.x + 8.0;
+            }
+            TabIcon::Place(icon) => {
+                icons::place(ui, ir, *icon);
                 text_x = ir.max.x + 8.0;
             }
             TabIcon::Line(icon, c) => {
@@ -140,7 +154,7 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
         painter.with_clip_rect(text_rect).galley(pos2(text_rect.min.x, gy), galley, col);
 
         let cresp = ui.interact(close_rect, ui.scope_id().with(("w11ui_tab_close", i)), Sense::click());
-        let hot = resp.hovered() || cresp.hovered();
+        let hot = hovered || (cresp.hovered() && ui.ctx().dragged_id().is_none());
         if tab.modified && !(closable && hot) {
             ui.painter().circle_filled(close_rect.center(), 3.5, ui.visuals().text_color());
         } else if closable && (is_active || hot) {

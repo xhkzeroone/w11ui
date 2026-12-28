@@ -1468,10 +1468,7 @@ impl FileDialog {
                     ui.separator();
                     for (p, icon) in self.specials.iter().skip(1) {
                         let name = self.place_name(p);
-                        let resp = icons::side_row_custom(ui, &name, cur == Loc::Dir(p.clone()), 0.0, true, |ui, r| {
-                            let fg = crate::tokens::colors(ui.visuals()).text_primary;
-                            icons::paint_color(ui.painter(), r.shrink(1.0), *icon, fg, ui.visuals().dark_mode)
-                        });
+                        let resp = icons::side_row_custom(ui, &name, cur == Loc::Dir(p.clone()), 0.0, true, |ui, r| icons::place(ui, r, *icon));
                         if resp.on_hover_text(p.display().to_string()).clicked() {
                             go = Some(Loc::Dir(p.clone()));
                         }

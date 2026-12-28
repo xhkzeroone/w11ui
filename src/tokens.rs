@@ -36,6 +36,15 @@ pub const INSET_SIDEBAR: i8 = 8;
 pub const INSET_DIALOG: i8 = 16;
 /// Lề trong menu / popup.
 pub const INSET_FLYOUT: i8 = 6;
+/// Nền hover / chọn của một hàng trong panel (trái, phải, dưới) lùi vào bấy nhiêu mỗi bên:
+/// không bao giờ chạm mép panel hay đường kẻ ngăn. Panel không có lề riêng thì dùng [`row_fill_rect`].
+pub const INSET_ROW: f32 = 4.0;
+
+/// Ô để tô nền hover / chọn của hàng `rect`: lùi [`INSET_ROW`] hai bên, 1 trên dưới
+/// (hai hàng chọn liền nhau vẫn tách nhau như Windows 11).
+pub fn row_fill_rect(rect: Rect) -> Rect {
+    rect.shrink2(egui::vec2(INSET_ROW, 1.0))
+}
 /// Lề ngang trong nút có chữ.
 pub const PAD_BUTTON_X: f32 = 12.0;
 /// Lề ngang trong ô nhập.
@@ -76,7 +85,10 @@ pub const TAB_W_MIN: f32 = 72.0;
 pub const TAB_W_MAX: f32 = 240.0;
 pub const WINDOW_BUTTON_W: f32 = 46.0; // = chrome::CONTROL_WIDTH
 pub const TOOLBAR_H: f32 = 36.0;
-pub const STATUSBAR_H: f32 = 30.0;
+/// Thanh trạng thái, mọi app một chiều cao. Nút trong thanh cao [`CONTROL_H_COMPACT`] (24), nên nền
+/// hover / chọn cách mép trên và dưới 4: vạch trên 1 + 4 + 24 + 4 + viền cửa sổ 1 (xem
+/// `chrome::status_bar`, `icons::status_button`).
+pub const STATUSBAR_H: f32 = 34.0;
 /// Nút, ô nhập, combo, segmented.
 pub const CONTROL_H: f32 = 30.0;
 /// Control trong hàng bảng, nút × nhỏ; cũng là vùng bấm tối thiểu.

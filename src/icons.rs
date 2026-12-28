@@ -54,6 +54,8 @@ pub enum Icon {
     Search,
     Terminal,
     NewFolder,
+    /// A folder (e.g. "Open containing folder").
+    Folder,
     ChevronRight,
     ChevronDown,
     Open,
@@ -72,6 +74,8 @@ pub enum Icon {
     NewTab,
     /// Mắt xích (sao chép đường dẫn)
     Link,
+    /// Xuất ra tệp khác (HTML, PDF): trang giấy, mũi tên đi ra bên phải.
+    Export,
 }
 
 /// Ánh xạ toạ độ chuẩn hoá [0,1]² vào rect.
@@ -108,6 +112,15 @@ fn arc(m: &M, cx: f32, cy: f32, r: f32, a0: f32, a1: f32) -> Vec<Pos2> {
 
 /// Làm mới: vòng tròn hở ở góc trên phải, chạy theo chiều kim đồng hồ, đầu mũi tên ở đỉnh chỉ
 /// sang phải vào chỗ hở (như Fluent). Trả về (thân, đầu).
+/// Export: trang giấy mở bên phải ([0]) và mũi tên đi ra ([1] thân, [2] đầu).
+fn export_shape(m: &M) -> [Vec<egui::Pos2>; 3] {
+    [
+        vec![m.p(0.62, 0.34), m.p(0.62, 0.06), m.p(0.16, 0.06), m.p(0.16, 0.94), m.p(0.62, 0.94), m.p(0.62, 0.78)],
+        vec![m.p(0.38, 0.56), m.p(0.92, 0.56)],
+        vec![m.p(0.76, 0.40), m.p(0.92, 0.56), m.p(0.76, 0.72)],
+    ]
+}
+
 fn refresh_shape(m: &M) -> (Vec<Pos2>, Vec<Pos2>) {
     use std::f32::consts::PI;
     let (cx, cy, r) = (0.5, 0.54, 0.36);
@@ -280,6 +293,9 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(p, vec![m.p(0.22, 0.36), m.p(0.4, 0.5), m.p(0.22, 0.64)], s);
             line(p, vec![m.p(0.48, 0.66), m.p(0.74, 0.66)], s);
         }
+        Icon::Folder => {
+            line(p, vec![m.p(0.08, 0.85), m.p(0.08, 0.15), m.p(0.38, 0.15), m.p(0.46, 0.27), m.p(0.92, 0.27), m.p(0.92, 0.85), m.p(0.08, 0.85)], s);
+        }
         Icon::NewFolder => {
             line(p, vec![m.p(0.6, 0.85), m.p(0.08, 0.85), m.p(0.08, 0.15), m.p(0.38, 0.15), m.p(0.46, 0.27), m.p(0.92, 0.27), m.p(0.92, 0.5)], s);
             line(p, vec![m.p(0.8, 0.6), m.p(0.8, 0.98)], s);
@@ -325,6 +341,11 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::Link => {
             p.rect_stroke(m.r(0.08, 0.36, 0.56, 0.64), m.s(0.14), s, egui::StrokeKind::Middle);
             p.rect_stroke(m.r(0.44, 0.36, 0.92, 0.64), m.s(0.14), s, egui::StrokeKind::Middle);
+        }
+        Icon::Export => {
+            for l in export_shape(&m) {
+                line(p, l, s);
+            }
         }
         Icon::Pin => {
             // đinh ghim nghiêng 45°: mũ, thân, mũi kim
@@ -445,9 +466,19 @@ pub fn paint_color(p: &Painter, rect: Rect, icon: Icon, fg: Color32, dark: bool)
             p.rect_stroke(m.r(0.08, 0.36, 0.56, 0.64), m.s(0.14), s, egui::StrokeKind::Middle);
             p.rect_stroke(m.r(0.44, 0.36, 0.92, 0.64), m.s(0.14), sb, egui::StrokeKind::Middle);
         }
+        Icon::Export => {
+            let [page, shaft, head] = export_shape(&m);
+            line(p, page, s);
+            line(p, shaft, sb);
+            line(p, head, sb);
+        }
         Icon::Plus => {
             line(p, vec![m.p(0.5, 0.15), m.p(0.5, 0.85)], sb);
             line(p, vec![m.p(0.15, 0.5), m.p(0.85, 0.5)], sb);
+        }
+        Icon::Folder => {
+            let f = vec![m.p(0.08, 0.85), m.p(0.08, 0.15), m.p(0.38, 0.15), m.p(0.46, 0.27), m.p(0.92, 0.27), m.p(0.92, 0.85), m.p(0.08, 0.85)];
+            line(p, f, Stroke::new(w, TONE_AMBER));
         }
         Icon::NewFolder => {
             let f = vec![m.p(0.6, 0.85), m.p(0.08, 0.85), m.p(0.08, 0.15), m.p(0.38, 0.15), m.p(0.46, 0.27), m.p(0.92, 0.27), m.p(0.92, 0.5)];
@@ -647,6 +678,100 @@ pub fn paint_drive(p: &Painter, rect: Rect, kind: DriveKind) {
     }
 }
 
+/// Icon điều hướng (Home, Desktop, Downloads… This PC, Trash) kiểu File Explorer Windows 11:
+/// khối màu đặc, mỗi chỗ một màu riêng, không theo màu chữ. Dùng cho danh sách điều hướng
+/// (sidebar, breadcrumb, ô This PC), KHÔNG cho nút lệnh (nút dùng [`paint_color`]).
+/// Trả về false nếu icon không có bản điều hướng.
+pub fn paint_nav(p: &Painter, rect: Rect, icon: Icon, dark: bool) -> bool {
+    let rect = fit_square(rect);
+    let m = M(rect);
+    let cr = |v: f32| CornerRadius::same(m.s(v).round().max(1.0) as u8);
+    let hair = Stroke::new(m.s(0.05).max(0.8), if dark { Color32::from_rgb(0x6B, 0x75, 0x80) } else { Color32::from_rgb(0x8A, 0x93, 0x9C) });
+    let paper = Color32::from_rgb(0xF7, 0xF9, 0xFC);
+    match icon {
+        Icon::Home => {
+            // nhà: thân sáng, mái và cửa xanh
+            p.rect_filled(m.r(0.2, 0.44, 0.8, 0.9), cr(0.06), paper);
+            p.rect_stroke(m.r(0.2, 0.44, 0.8, 0.9), cr(0.06), hair, egui::StrokeKind::Inside);
+            poly(p, vec![m.p(0.04, 0.5), m.p(0.5, 0.08), m.p(0.96, 0.5)], Color32::from_rgb(0x1E, 0x78, 0xD7), Stroke::NONE);
+            poly(p, vec![m.p(0.2, 0.5), m.p(0.5, 0.22), m.p(0.8, 0.5)], Color32::from_rgb(0x4C, 0xA6, 0xF0), Stroke::NONE);
+            p.rect_filled(m.r(0.41, 0.62, 0.59, 0.9), cr(0.03), Color32::from_rgb(0x1E, 0x78, 0xD7));
+        }
+        Icon::Desktop => {
+            // màn nền: ô xanh bo góc có vệt sáng, thanh tác vụ tối ở đáy (không chân như This PC)
+            let r = m.r(0.05, 0.14, 0.95, 0.86);
+            p.rect_filled(r, cr(0.1), Color32::from_rgb(0x1E, 0x78, 0xD7));
+            poly(p, vec![m.p(0.1, 0.18), m.p(0.66, 0.18), m.p(0.1, 0.62)], Color32::from_rgb(0x4C, 0xA6, 0xF0), Stroke::NONE);
+            p.rect_filled(m.r(0.05, 0.72, 0.95, 0.86), CornerRadius { nw: 0, ne: 0, sw: cr(0.1).sw, se: cr(0.1).se }, Color32::from_rgb(0x2F, 0x35, 0x3C));
+            p.rect_filled(m.r(0.44, 0.76, 0.56, 0.82), cr(0.02), Color32::from_rgb(0x4C, 0xA6, 0xF0));
+        }
+        Icon::Pc => {
+            // màn hình: viền tối, màn xanh có vệt sáng, chân xám
+            p.rect_filled(m.r(0.44, 0.7, 0.56, 0.86), CornerRadius::ZERO, Color32::from_rgb(0x8A, 0x93, 0x9C));
+            p.rect_filled(m.r(0.26, 0.84, 0.74, 0.92), cr(0.03), Color32::from_rgb(0x8A, 0x93, 0x9C));
+            p.rect_filled(m.r(0.04, 0.12, 0.96, 0.74), cr(0.08), Color32::from_rgb(0x2F, 0x35, 0x3C));
+            let scr = m.r(0.09, 0.17, 0.91, 0.69);
+            p.rect_filled(scr, cr(0.04), Color32::from_rgb(0x1E, 0x78, 0xD7));
+            poly(p, vec![scr.left_top(), m.p(0.62, 0.17), m.p(0.09, 0.56)], Color32::from_rgb(0x4C, 0xA6, 0xF0), Stroke::NONE);
+        }
+        Icon::Downloads => {
+            // mũi tên xuống xanh lá trên khay
+            let g = Color32::from_rgb(0x1F, 0xA8, 0x55);
+            p.rect_filled(m.r(0.41, 0.06, 0.59, 0.46), cr(0.03), g);
+            poly(p, vec![m.p(0.18, 0.42), m.p(0.82, 0.42), m.p(0.5, 0.76)], g, Stroke::NONE);
+            p.rect_filled(m.r(0.12, 0.84, 0.88, 0.94), cr(0.04), Color32::from_rgb(0x8A, 0x93, 0x9C));
+        }
+        Icon::Documents => {
+            // trang giấy trắng góc gấp, dòng chữ xanh
+            let page = vec![m.p(0.18, 0.05), m.p(0.62, 0.05), m.p(0.84, 0.27), m.p(0.84, 0.95), m.p(0.18, 0.95)];
+            p.add(Shape::convex_polygon(page.clone(), paper, Stroke::NONE));
+            p.add(Shape::closed_line(page, hair));
+            poly(p, vec![m.p(0.62, 0.05), m.p(0.84, 0.27), m.p(0.62, 0.27)], Color32::from_rgb(0xC9, 0xD1, 0xDA), Stroke::NONE);
+            let blue = Stroke::new(m.s(0.08).max(1.2), Color32::from_rgb(0x1E, 0x78, 0xD7));
+            for (y, x1) in [(0.46, 0.72), (0.61, 0.72), (0.76, 0.58)] {
+                p.line_segment([m.p(0.31, y), m.p(x1, y)], blue);
+            }
+        }
+        Icon::Pictures => {
+            // tranh: trời xanh nhạt, núi xanh, mặt trời vàng
+            let r = m.r(0.05, 0.14, 0.95, 0.86);
+            p.rect_filled(r, cr(0.1), Color32::from_rgb(0x7F, 0xC8, 0xF5));
+            p.circle_filled(m.p(0.72, 0.34), m.s(0.09), Color32::from_rgb(0xFF, 0xC8, 0x3D));
+            poly(p, vec![m.p(0.1, 0.86), m.p(0.38, 0.46), m.p(0.68, 0.86)], Color32::from_rgb(0x15, 0x6C, 0xC4), Stroke::NONE);
+            poly(p, vec![m.p(0.44, 0.86), m.p(0.7, 0.58), m.p(0.92, 0.86)], Color32::from_rgb(0x2B, 0x88, 0xD8), Stroke::NONE);
+            p.rect_filled(m.r(0.05, 0.8, 0.95, 0.86), CornerRadius { nw: 0, ne: 0, sw: cr(0.1).sw, se: cr(0.1).se }, Color32::from_rgb(0x15, 0x6C, 0xC4));
+        }
+        Icon::Music => {
+            // tròn cam đỏ, nốt nhạc trắng
+            p.circle_filled(m.p(0.5, 0.5), m.s(0.45), Color32::from_rgb(0xF0, 0x5A, 0x28));
+            let w = Stroke::new(m.s(0.08).max(1.2), Color32::WHITE);
+            p.line_segment([m.p(0.58, 0.24), m.p(0.58, 0.64)], w);
+            p.line_segment([m.p(0.58, 0.25), m.p(0.72, 0.35)], w);
+            p.circle_filled(m.p(0.48, 0.66), m.s(0.11), Color32::WHITE);
+        }
+        Icon::Videos => {
+            // thước phim tím, nút phát trắng
+            p.rect_filled(m.r(0.05, 0.18, 0.95, 0.82), cr(0.1), Color32::from_rgb(0x7B, 0x4F, 0xD1));
+            poly(p, vec![m.p(0.4, 0.34), m.p(0.68, 0.5), m.p(0.4, 0.66)], Color32::WHITE, Stroke::NONE);
+        }
+        Icon::Drive => paint_drive(p, rect, DriveKind::Disk),
+        Icon::Delete | Icon::Trash => {
+            // thùng rác kính: thân xám xanh nhạt, nắp đậm hơn
+            let body = vec![m.p(0.2, 0.26), m.p(0.8, 0.26), m.p(0.74, 0.94), m.p(0.26, 0.94)];
+            p.add(Shape::convex_polygon(body.clone(), Color32::from_rgb(0xC5, 0xD3, 0xE0), Stroke::NONE));
+            p.add(Shape::closed_line(body, hair));
+            p.rect_filled(m.r(0.1, 0.13, 0.9, 0.26), cr(0.04), Color32::from_rgb(0x7A, 0x8A, 0x9A));
+            p.rect_filled(m.r(0.38, 0.06, 0.62, 0.14), cr(0.03), Color32::from_rgb(0x7A, 0x8A, 0x9A));
+            let rib = Stroke::new(m.s(0.05).max(0.8), Color32::from_rgb(0x7A, 0x8A, 0x9A));
+            for x in [0.4, 0.6] {
+                p.line_segment([m.p(x, 0.38), m.p(x, 0.82)], rib);
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
 fn fit_square(rect: Rect) -> Rect {
     let s = rect.width().min(rect.height());
     Rect::from_center_size(rect.center(), vec2(s, s))
@@ -770,6 +895,27 @@ pub fn button(ui: &mut Ui, icon: Icon, tip: &str, active: bool) -> Response {
     resp.on_hover_text(tip)
 }
 
+/// Nút icon trong thanh trạng thái: 28 × 24, icon 16, bo 4. Nền hover / bật cách mép thanh 4 trên dưới.
+pub fn status_button(ui: &mut Ui, icon: Icon, tip: &str, active: bool) -> Response {
+    let size = vec2(28.0, crate::tokens::CONTROL_H_COMPACT);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    if ui.is_rect_visible(rect) {
+        if let Some(f) = subtle_fill(ui, &resp, active) {
+            ui.painter().rect_filled(rect, crate::tokens::RADIUS_SM, f);
+        }
+        if resp.has_focus() {
+            crate::tokens::paint_focus(ui, rect, crate::tokens::RADIUS_SM);
+        }
+        let ir = Rect::from_center_size(rect.center(), vec2(16.0, 16.0));
+        if ui.is_enabled() {
+            paint_color(ui.painter(), ir, icon, ui.visuals().text_color(), ui.visuals().dark_mode);
+        } else {
+            paint(ui.painter(), ir, icon, ui.visuals().weak_text_color().gamma_multiply(0.6));
+        }
+    }
+    resp.on_hover_text(tip)
+}
+
 /// Nền của nút nhẹ (Subtle): rê `subtle_hover`, nhấn `subtle_pressed`, bật `subtle_selected`, còn lại không nền.
 pub fn subtle_fill(ui: &Ui, resp: &Response, on: bool) -> Option<egui::Color32> {
     let c = crate::tokens::colors(ui.visuals());
@@ -863,7 +1009,7 @@ pub fn folder(ui: &Ui, rect: Rect) {
 
 /// Icon một địa điểm (Home, Downloads, This PC…): theo theme, dự phòng icon nét.
 pub fn place(ui: &Ui, rect: Rect, icon: Icon) {
-    if !paint_theme(ui, rect, theme_names(icon)) {
+    if !paint_nav(ui.painter(), rect, icon, ui.visuals().dark_mode) && !paint_theme(ui, rect, theme_names(icon)) {
         let fg = crate::tokens::colors(ui.visuals()).text_primary;
         paint_color(ui.painter(), rect, icon, fg, ui.visuals().dark_mode);
     }
@@ -917,11 +1063,8 @@ pub fn file(ui: &Ui, rect: Rect, kind: FileKind, ext: &str) {
 }
 
 pub fn side_row(ui: &mut Ui, icon: Icon, text: &str, selected: bool, indent: f32) -> Response {
-    // hai màu như mọi icon lệnh: nét màu chữ, phần nhấn xanh; không màu riêng từng mục
-    side_row_custom(ui, text, selected, indent, false, |ui, r| {
-        let fg = crate::tokens::colors(ui.visuals()).text_primary;
-        paint_color(ui.painter(), r.shrink(1.0), icon, fg, ui.visuals().dark_mode)
-    })
+    // danh sách điều hướng, không phải nút: icon khối màu như File Explorer Windows 11
+    side_row_custom(ui, text, selected, indent, false, |ui, r| place(ui, r, icon))
 }
 
 /// Hàng sidebar với icon tuỳ ý (`paint_icon` vẽ vào ô 18×18); `pinned` vẽ đinh ghim mờ bên phải.
