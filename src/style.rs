@@ -3,7 +3,7 @@
 
 use std::fs;
 
-use egui::{vec2, Color32, CornerRadius, FontId, Stroke, Visuals};
+use egui::{vec2, Color32, FontId, Stroke, Visuals};
 
 /// Màu nhấn mặc định kiểu Windows 11.
 pub const WIN_BLUE_LIGHT: Color32 = Color32::from_rgb(0x00, 0x5F, 0xB8);
@@ -46,17 +46,9 @@ pub fn install(ctx: &egui::Context, opts: &Options) {
     let body = opts.body_size;
     ctx.all_styles_mut(|s| {
         s.spacing.item_spacing = vec2(6.0, 4.0);
-        s.spacing.button_padding = vec2(10.0, 5.0);
-        s.spacing.menu_margin = egui::Margin::same(6);
-        s.spacing.interact_size.y = 26.0;
-        let r = CornerRadius::same(5);
-        let w = &mut s.visuals.widgets;
-        for wv in [&mut w.noninteractive, &mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
-            wv.corner_radius = r;
-        }
-        s.visuals.window_corner_radius = CornerRadius::same(8);
-        s.visuals.menu_corner_radius = CornerRadius::same(8);
         set_accent(&mut s.visuals, accent);
+        // khoảng cách, cỡ control, bo góc, màu chữ/viền/trạng thái: xem `tokens`
+        crate::tokens::apply(s);
         use egui::TextStyle::*;
         s.text_styles.insert(Body, FontId::proportional(body));
         s.text_styles.insert(Button, FontId::proportional(body));
@@ -69,7 +61,8 @@ pub fn install(ctx: &egui::Context, opts: &Options) {
 fn set_accent(v: &mut Visuals, accent: Option<Color32>) {
     let dark = v.dark_mode;
     let a = accent.unwrap_or(if dark { WIN_BLUE_DARK } else { WIN_BLUE_LIGHT });
-    v.selection.bg_fill = a.gamma_multiply(if dark { 0.32 } else { 0.22 });
+    // = tokens accent-tint
+    v.selection.bg_fill = a.gamma_multiply(if dark { 0.30 } else { 0.20 });
     v.selection.stroke = Stroke::new(1.0, a);
     v.hyperlink_color = a;
 }

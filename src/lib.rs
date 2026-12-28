@@ -3,6 +3,7 @@
 //! Bộ khung giao diện kiểu Windows 11 cho ứng dụng egui/eframe trên Linux (ưu tiên KDE Plasma):
 //!
 //! - [`style`]: style Fluent-ish, font hệ thống, màu nhấn theo KDE.
+//! - [`tokens`]: số đo và màu của ngôn ngữ thiết kế W11 (khoảng cách, cỡ, bo góc, màu theo theme).
 //! - [`icons`]: bộ icon vector tự vẽ (không cần font emoji hay icon theme).
 //! - [`chrome`]: khung cửa sổ tự vẽ — title bar, 3 nút điều khiển, kéo cạnh để resize.
 //! - [`tabs`]: thanh tab đặt trong title bar.
@@ -36,6 +37,7 @@ pub mod sysconf;
 pub mod tabdrag;
 pub mod tabs;
 pub mod textinput;
+pub mod tokens;
 mod wlthread;
 pub mod xdg;
 
