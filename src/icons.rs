@@ -56,6 +56,12 @@ pub enum Icon {
     NewFolder,
     /// A folder (e.g. "Open containing folder").
     Folder,
+    /// A gear: settings.
+    Settings,
+    /// A pane split side by side, the new half on the right.
+    SplitRight,
+    /// A pane split one above the other, the new half below.
+    SplitDown,
     ChevronRight,
     ChevronDown,
     Open,
@@ -98,6 +104,22 @@ fn poly(p: &Painter, pts: Vec<Pos2>, fill: Color32, stroke: Stroke) {
 
 fn line(p: &Painter, pts: Vec<Pos2>, s: Stroke) {
     p.add(Shape::line(pts, s));
+}
+
+/// The outline of a gear with 8 teeth, centred in the icon.
+fn gear(m: &M) -> Vec<Pos2> {
+    let n = 8;
+    let mut v = vec![];
+    for i in 0..n {
+        let a = i as f32 * std::f32::consts::TAU / n as f32;
+        let h = std::f32::consts::TAU / n as f32;
+        for (da, r) in [(-0.3, 0.34), (-0.17, 0.46), (0.17, 0.46), (0.3, 0.34)] {
+            let t = a + da * h;
+            v.push(m.p(0.5 + r * t.cos(), 0.5 + r * t.sin()));
+        }
+    }
+    v.push(v[0]);
+    v
 }
 
 fn arc(m: &M, cx: f32, cy: f32, r: f32, a0: f32, a1: f32) -> Vec<Pos2> {
@@ -296,6 +318,20 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::Folder => {
             line(p, vec![m.p(0.08, 0.85), m.p(0.08, 0.15), m.p(0.38, 0.15), m.p(0.46, 0.27), m.p(0.92, 0.27), m.p(0.92, 0.85), m.p(0.08, 0.85)], s);
         }
+        Icon::Settings => {
+            line(p, gear(&m), s);
+            p.circle_stroke(m.p(0.5, 0.5), m.s(0.13), s);
+        }
+        Icon::SplitRight => {
+            p.rect_stroke(m.r(0.08, 0.15, 0.92, 0.85), m.s(0.08), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.5, 0.15), m.p(0.5, 0.85)], s);
+            p.rect_filled(m.r(0.5, 0.15, 0.92, 0.85), m.s(0.06), color.gamma_multiply(0.6));
+        }
+        Icon::SplitDown => {
+            p.rect_stroke(m.r(0.08, 0.15, 0.92, 0.85), m.s(0.08), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.08, 0.5), m.p(0.92, 0.5)], s);
+            p.rect_filled(m.r(0.08, 0.5, 0.92, 0.85), m.s(0.06), color.gamma_multiply(0.6));
+        }
         Icon::NewFolder => {
             line(p, vec![m.p(0.6, 0.85), m.p(0.08, 0.85), m.p(0.08, 0.15), m.p(0.38, 0.15), m.p(0.46, 0.27), m.p(0.92, 0.27), m.p(0.92, 0.5)], s);
             line(p, vec![m.p(0.8, 0.6), m.p(0.8, 0.98)], s);
@@ -479,6 +515,21 @@ pub fn paint_color(p: &Painter, rect: Rect, icon: Icon, fg: Color32, dark: bool)
         Icon::Folder => {
             let f = vec![m.p(0.08, 0.85), m.p(0.08, 0.15), m.p(0.38, 0.15), m.p(0.46, 0.27), m.p(0.92, 0.27), m.p(0.92, 0.85), m.p(0.08, 0.85)];
             line(p, f, Stroke::new(w, TONE_AMBER));
+        }
+        Icon::Settings => {
+            line(p, gear(&m), s);
+            p.circle_filled(m.p(0.5, 0.5), m.s(0.13), tint(blue));
+            p.circle_stroke(m.p(0.5, 0.5), m.s(0.13), sb);
+        }
+        Icon::SplitRight => {
+            p.rect_filled(m.r(0.5, 0.15, 0.92, 0.85), m.s(0.06), tint(blue));
+            p.rect_stroke(m.r(0.08, 0.15, 0.92, 0.85), m.s(0.08), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.5, 0.15), m.p(0.5, 0.85)], sb);
+        }
+        Icon::SplitDown => {
+            p.rect_filled(m.r(0.08, 0.5, 0.92, 0.85), m.s(0.06), tint(blue));
+            p.rect_stroke(m.r(0.08, 0.15, 0.92, 0.85), m.s(0.08), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.08, 0.5), m.p(0.92, 0.5)], sb);
         }
         Icon::NewFolder => {
             let f = vec![m.p(0.6, 0.85), m.p(0.08, 0.85), m.p(0.08, 0.15), m.p(0.38, 0.15), m.p(0.46, 0.27), m.p(0.92, 0.27), m.p(0.92, 0.5)];
