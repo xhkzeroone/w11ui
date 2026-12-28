@@ -1471,6 +1471,8 @@ impl FileDialog {
             .frame(egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::symmetric(tk::INSET_SIDEBAR, 0)))
             .show(ui, |ui| {
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    // 6 above the first row, so it never touches the command bar (as fexplorer)
+                    ui.add_space(tk::SPACE_6);
                     let home = crate::xdg::home_dir();
                     if icons::side_row(ui, Icon::Home, &t!("w11ui.fd.home"), cur == Loc::Dir(home.clone()), 0.0).clicked() {
                         go = Some(Loc::Dir(home.clone()));
