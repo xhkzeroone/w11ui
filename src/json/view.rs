@@ -435,9 +435,11 @@ pub fn show(
             } else if resp.hovered() && !ui.ctx().dragged_id().is_some_and(|d| d != resp.id) {
                 ui.painter().rect_filled(fill_r, crate::tokens::RADIUS_SM, c.subtle_hover);
             }
-            if is_hit {
+            // search hits: a light warning tint; the selected row keeps only the selection fill
+            // (going to a hit selects it), so the accent_tint stays readable
+            if is_hit && !selected {
                 let strong = look.current_hit == Some(i);
-                let w = c.warning.gamma_multiply(if strong { 0.45 } else { 0.22 });
+                let w = c.warning.gamma_multiply(if strong { 0.32 } else { 0.18 });
                 ui.painter().rect_filled(fill_r, crate::tokens::RADIUS_SM, w);
             }
             let depth = if doc.lines { n.depth.saturating_sub(1) } else { n.depth } as f32;
