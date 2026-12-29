@@ -18,6 +18,8 @@
 //! - [`filedialog`]: hộp thoại Mở / Lưu / Chọn thư mục kiểu Windows 11.
 //! - [`foreign`]: đặt cửa sổ làm con của cửa sổ app khác (xdg-foreign, Wayland).
 //! - [`textinput`]: bộ gõ qua text-input-v3 có surrounding text (Wayland).
+//! - [`json`]: tài liệu JSON có vị trí (JSONC, JSON5, JSON Lines), đường dẫn, định dạng, tô màu,
+//!   so sánh theo cấu trúc và cây thu / mở ảo hoá.
 //! - [`instance`]: lần chạy sau gửi file vào cửa sổ đang mở (Unix socket).
 //! - [`i18n`]: chọn ngôn ngữ (dựa trên `rust-i18n`, dùng chung locale với app).
 
@@ -38,6 +40,7 @@ pub mod i18n;
 pub mod icons;
 pub mod imgload;
 pub mod instance;
+pub mod json;
 pub mod style;
 pub mod sysconf;
 pub mod tabdrag;

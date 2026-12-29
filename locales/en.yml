@@ -80,3 +80,21 @@ w11ui:
     pin: Pin to Quick access
     unpin: Unpin from Quick access
     cant_pin: "Can't change Quick access: %{err}"
+  json:
+    err:
+      end: The text ends before the JSON is complete
+      char: "Unexpected character %{c}"
+      value: A value is expected here
+      key: A key in quotes is expected here
+      colon: "A colon (:) is expected after the key"
+      comma: "A comma or %{c} is expected here"
+      newline: In JSON Lines each value must start on a new line
+      number: Invalid number
+      escape: "Invalid escape sequence (\\ followed by a character JSON does not allow)"
+      control: Control character in a string (write it as \n, \t …)
+      string: The string is not closed
+      comment: The comment is not closed
+      trailing: There is more text after the JSON value
+      deep: "Nested deeper than %{n} levels"
+      large: The file is larger than 4 GB
+      cancelled: Cancelled

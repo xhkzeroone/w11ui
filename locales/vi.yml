@@ -80,3 +80,21 @@ w11ui:
     pin: Ghim vào menu trái
     unpin: Bỏ ghim khỏi menu trái
     cant_pin: "Không ghim được: %{err}"
+  json:
+    err:
+      end: Văn bản hết trước khi JSON kết thúc
+      char: "Ký tự không mong đợi %{c}"
+      value: Cần một giá trị ở đây
+      key: Cần một key trong dấu nháy ở đây
+      colon: "Cần dấu hai chấm (:) sau key"
+      comma: "Cần dấu phẩy hoặc %{c} ở đây"
+      newline: Trong JSON Lines mỗi giá trị phải bắt đầu ở dòng mới
+      number: Số không hợp lệ
+      escape: "Chuỗi thoát không hợp lệ (\\ đi với ký tự JSON không cho phép)"
+      control: Ký tự điều khiển trong chuỗi (viết thành \n, \t …)
+      string: Chuỗi chưa đóng
+      comment: Comment chưa đóng
+      trailing: Còn chữ sau giá trị JSON
+      deep: "Lồng sâu quá %{n} cấp"
+      large: Tệp lớn hơn 4 GB
+      cancelled: Đã huỷ
