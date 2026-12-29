@@ -14,9 +14,10 @@ Mỗi app đi hết danh sách, đánh dấu từng dòng. Bố cục riêng ch�
 - [ ] Panel / tool window mặc định và tối thiểu đủ cao để mọi nút của nó hiện trọn.
 
 ## Tab
-- [ ] Tab mới (nút +, Ctrl+T) thêm vào **cuối** dải tab.
+- [ ] Tab mới (nút +, Ctrl+T) thêm vào **cuối** dải tab, **lần nào cũng thêm**: không chặn, không giới hạn số tab, kể cả khi tab đang mở hay một tab khác đã là trang Bắt đầu.
 - [ ] **Không lựa chọn nào dùng chung giữa các tab**: panel, pane, tool window, kiểu xem, sắp xếp, file ẩn, thanh trạng thái, word wrap, số dòng, zoom, ô tìm đang mở (cùng chữ), cuộn, con trỏ nằm trong struct tab. Đổi ở tab 1 thì tab 2 không đổi; quay lại tab thấy y như lúc rời. Giá trị mới chỉ lưu vào `Settings` làm mặc định cho tab tạo sau. Chung cả app chỉ có những gì trong hộp Cài đặt (ngôn ngữ, font, theme, hồ sơ terminal, gần đây).
 - [ ] Flyout của tab (ô tìm…) không tự đóng khi đổi tab hay bấm vào nội dung; chỉ Esc, × hoặc nút đã mở nó.
+- [ ] Tìm trong nội dung (Ctrl+F) là **FindBox** nổi ở góc trên phải như Notepad (`w11ui::findbox`), không phải thanh ngang hết cửa sổ; số kết quả ở cuối ô, tuỳ chọn là nút bật/tắt hiện ngay trên hộp (không giấu vào menu ⋯), "Không thấy" là dòng nhỏ dưới hộp ([FindBox](components/FindBox/README.md)).
 
 ## Control
 - [ ] Hộp thoại: `chrome::dialog_window` + `chrome::dialog_body(ui, nội dung, nút)` (nút bám đáy phải, cách đáy/phải 16). Không `egui::Modal` trong cửa sổ. **Khung tự vẽ, không dùng khung hệ thống** (từ 2026-12-28): thanh trên 40 chỉ có nút Đóng, không chữ tiêu đề; viền 1 px; kéo thanh để dời, kéo cạnh để đổi cỡ. Cửa sổ riêng như wfiledialog: `simple_title_bar` (chữ tiêu đề thay tab, đủ nút) + `window_frame`.

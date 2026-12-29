@@ -5,3 +5,4 @@
 - Gợi ý nói *tìm ở đâu*: "Tìm trong Tải xuống", không chỉ "Tìm".
 - Lọc ngay khi gõ (trễ 150 ms nếu tốn); Esc xoá chữ, Esc lần nữa trả focus.
 - Rộng 220–320 trên thanh công cụ; Ctrl+F (hoặc Ctrl+E) đưa focus vào.
+- Chỉ để **lọc** một danh sách. Tìm trong tài liệu đang mở dùng [FindBox](../FindBox/README.md) (hộp nổi kiểu Notepad).

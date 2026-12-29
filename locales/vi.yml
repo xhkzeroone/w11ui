@@ -1,4 +1,14 @@
 w11ui:
+  find:
+    find: "Tìm"
+    prev: "Tìm lùi"
+    next: "Tìm tiếp"
+    options: "Tuỳ chọn"
+    close: "Đóng"
+    toggle_replace: "Hiện / ẩn thay thế"
+    replace_with: "Thay bằng"
+    replace_one: "Thay"
+    replace_all: "Thay tất cả"
   minimize: Thu nhỏ
   maximize: Phóng to
   restore: Khôi phục

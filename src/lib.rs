@@ -35,6 +35,7 @@ pub mod dnd;
 pub mod dbusmenu;
 pub mod filechooser;
 pub mod filedialog;
+pub mod findbox;
 pub mod foreign;
 pub mod i18n;
 pub mod icons;

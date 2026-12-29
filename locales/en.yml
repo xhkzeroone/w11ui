@@ -1,4 +1,14 @@
 w11ui:
+  find:
+    find: "Find"
+    prev: "Find previous"
+    next: "Find next"
+    options: "Options"
+    close: "Close"
+    toggle_replace: "Show or hide replace"
+    replace_with: "Replace with"
+    replace_one: "Replace"
+    replace_all: "Replace all"
   minimize: Minimize
   maximize: Maximize
   restore: Restore Down
