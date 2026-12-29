@@ -82,6 +82,24 @@ pub enum Icon {
     Link,
     /// Xuất ra tệp khác (HTML, PDF): trang giấy, mũi tên đi ra bên phải.
     Export,
+    /// Khung nét đứt, ô đặc bên trong (Chọn tất cả)
+    SelectAll,
+    /// Khung nét đứt rỗng (Bỏ chọn)
+    SelectNone,
+    /// Khung nét đứt, nửa đặc (Đảo vùng chọn)
+    InvertSelection,
+    /// Bàn phím (phím tắt)
+    Keyboard,
+    /// Dấu hỏi trong vòng tròn (giới thiệu, trợ giúp)
+    Help,
+    /// Hộp nén, mũi tên đi ra (giải nén)
+    Extract,
+    /// Đồng hồ (ngày sửa đổi)
+    Clock,
+    /// Nhãn (loại tệp)
+    Tag,
+    /// Ba cột tăng dần (kích thước)
+    Size,
 }
 
 /// Ánh xạ toạ độ chuẩn hoá [0,1]² vào rect.
@@ -130,6 +148,64 @@ fn arc(m: &M, cx: f32, cy: f32, r: f32, a0: f32, a1: f32) -> Vec<Pos2> {
             m.p(cx + r * a.cos(), cy + r * a.sin())
         })
         .collect()
+}
+
+/// Khung vuông nét đứt: 4 góc và 4 gạch giữa cạnh.
+fn dashed_square(p: &Painter, m: &M, s: Stroke) {
+    let (a, b, d) = (0.1, 0.9, 0.16);
+    for (x, y, dx, dy) in [(a, a, 1.0, 1.0), (b, a, -1.0, 1.0), (a, b, 1.0, -1.0), (b, b, -1.0, -1.0)] {
+        line(p, vec![m.p(x + dx * d, y), m.p(x, y), m.p(x, y + dy * d)], s);
+    }
+    for (x0, y0, x1, y1) in [(0.4, a, 0.6, a), (0.4, b, 0.6, b), (a, 0.4, a, 0.6), (b, 0.4, b, 0.6)] {
+        line(p, vec![m.p(x0, y0), m.p(x1, y1)], s);
+    }
+}
+
+/// Hộp nén có khoá kéo, mũi tên đi xuống bên phải: (hộp, khoá kéo, mũi tên).
+fn extract_shape(m: &M) -> [Vec<Pos2>; 3] {
+    [
+        vec![m.p(0.56, 0.9), m.p(0.1, 0.9), m.p(0.1, 0.1), m.p(0.66, 0.1), m.p(0.66, 0.42)],
+        vec![m.p(0.38, 0.1), m.p(0.38, 0.22), m.p(0.32, 0.28), m.p(0.38, 0.34), m.p(0.32, 0.4), m.p(0.38, 0.46), m.p(0.38, 0.56)],
+        vec![m.p(0.8, 0.52), m.p(0.8, 0.9), m.p(0.68, 0.78), m.p(0.8, 0.9), m.p(0.92, 0.78)],
+    ]
+}
+
+fn clock(p: &Painter, m: &M, s: Stroke, hands: Stroke) {
+    p.circle_stroke(m.p(0.5, 0.5), m.s(0.42), s);
+    line(p, vec![m.p(0.5, 0.24), m.p(0.5, 0.5), m.p(0.68, 0.62)], hands);
+}
+
+/// Nhãn treo: thân ngũ giác nghiêng, lỗ xỏ dây.
+fn tag(p: &Painter, m: &M, s: Stroke, hole: Color32) {
+    line(p, vec![m.p(0.1, 0.1), m.p(0.48, 0.1), m.p(0.9, 0.52), m.p(0.52, 0.9), m.p(0.1, 0.48), m.p(0.1, 0.1)], s);
+    p.circle_filled(m.p(0.3, 0.3), m.s(0.07), hole);
+}
+
+fn size_bars(p: &Painter, m: &M, s: Stroke, top: Stroke) {
+    line(p, vec![m.p(0.22, 0.88), m.p(0.22, 0.62)], s);
+    line(p, vec![m.p(0.5, 0.88), m.p(0.5, 0.4)], s);
+    line(p, vec![m.p(0.78, 0.88), m.p(0.78, 0.14)], top);
+}
+
+/// Bàn phím: khung, hai hàng phím (màu `keys`), phím cách.
+fn keyboard(p: &Painter, m: &M, s: Stroke, keys: Color32) {
+    p.rect_stroke(m.r(0.06, 0.24, 0.94, 0.78), m.s(0.08), s, egui::StrokeKind::Middle);
+    for y in [0.4, 0.52] {
+        for x in [0.22, 0.36, 0.5, 0.64, 0.78] {
+            p.circle_filled(m.p(x, y), m.s(0.04), keys);
+        }
+    }
+    line(p, vec![m.p(0.3, 0.65), m.p(0.7, 0.65)], s);
+}
+
+/// Dấu hỏi trong vòng tròn: vòng nét `s`, dấu hỏi nét `mark`.
+fn help(p: &Painter, m: &M, s: Stroke, mark: Stroke) {
+    p.circle_stroke(m.p(0.5, 0.5), m.s(0.42), s);
+    use std::f32::consts::PI;
+    let mut q = arc(m, 0.5, 0.38, 0.14, PI, 2.4 * PI);
+    q.push(m.p(0.5, 0.6));
+    line(p, q, mark);
+    p.circle_filled(m.p(0.5, 0.74), m.s(0.05), mark.color);
 }
 
 /// Làm mới: vòng tròn hở ở góc trên phải, chạy theo chiều kim đồng hồ, đầu mũi tên ở đỉnh chỉ
@@ -383,6 +459,26 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 line(p, l, s);
             }
         }
+        Icon::SelectAll => {
+            dashed_square(p, &m, s);
+            p.rect_filled(m.r(0.28, 0.28, 0.72, 0.72), m.s(0.04), color);
+        }
+        Icon::SelectNone => dashed_square(p, &m, s),
+        Icon::InvertSelection => {
+            dashed_square(p, &m, s);
+            p.rect_stroke(m.r(0.28, 0.28, 0.72, 0.72), m.s(0.04), s, egui::StrokeKind::Middle);
+            p.rect_filled(m.r(0.5, 0.28, 0.72, 0.72), m.s(0.02), color);
+        }
+        Icon::Keyboard => keyboard(p, &m, s, color),
+        Icon::Clock => clock(p, &m, s, s),
+        Icon::Tag => tag(p, &m, s, color),
+        Icon::Size => size_bars(p, &m, s, s),
+        Icon::Help => help(p, &m, s, s),
+        Icon::Extract => {
+            for l in extract_shape(&m) {
+                line(p, l, s);
+            }
+        }
         Icon::Pin => {
             // đinh ghim nghiêng 45°: mũ, thân, mũi kim
             line(p, vec![m.p(0.55, 0.12), m.p(0.88, 0.45)], s);
@@ -501,6 +597,28 @@ pub fn paint_color(p: &Painter, rect: Rect, icon: Icon, fg: Color32, dark: bool)
         Icon::Link => {
             p.rect_stroke(m.r(0.08, 0.36, 0.56, 0.64), m.s(0.14), s, egui::StrokeKind::Middle);
             p.rect_stroke(m.r(0.44, 0.36, 0.92, 0.64), m.s(0.14), sb, egui::StrokeKind::Middle);
+        }
+        Icon::SelectAll => {
+            dashed_square(p, &m, s);
+            let r = m.r(0.28, 0.28, 0.72, 0.72);
+            p.rect_filled(r, m.s(0.04), tint(blue));
+            p.rect_stroke(r, m.s(0.04), sb, egui::StrokeKind::Middle);
+        }
+        Icon::InvertSelection => {
+            dashed_square(p, &m, s);
+            p.rect_stroke(m.r(0.28, 0.28, 0.72, 0.72), m.s(0.04), s, egui::StrokeKind::Middle);
+            p.rect_filled(m.r(0.5, 0.28, 0.72, 0.72), m.s(0.02), blue);
+        }
+        Icon::Keyboard => keyboard(p, &m, s, blue),
+        Icon::Clock => clock(p, &m, s, sb),
+        Icon::Tag => tag(p, &m, s, blue),
+        Icon::Size => size_bars(p, &m, s, sb),
+        Icon::Help => help(p, &m, sb, s),
+        Icon::Extract => {
+            let [boxl, zip, arrow] = extract_shape(&m);
+            line(p, boxl, Stroke::new(w, TONE_AMBER));
+            line(p, zip, s);
+            line(p, arrow, sb);
         }
         Icon::Export => {
             let [page, shaft, head] = export_shape(&m);

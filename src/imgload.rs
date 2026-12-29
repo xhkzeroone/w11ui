@@ -10,7 +10,7 @@ use egui::{ColorImage, Context, TextureHandle, TextureOptions, Vec2};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-const RASTER: &[&str] = &["png", "jpg", "jpeg", "jfif", "webp", "gif", "bmp", "ico", "tif", "tiff"];
+const RASTER: &[&str] = &["png", "jpg", "jpeg", "jfif", "webp", "gif", "bmp", "ico", "tif", "tiff", "avif"];
 /// Video: thumbnail là một khung hình (ffmpegthumbnailer, không có thì ffmpeg), tối đa 512 px.
 const VIDEO: &[&str] = &["mp4", "mkv", "webm", "avi", "mov", "wmv", "flv", "m4v", "mpg", "mpeg", "ts", "3gp", "ogv"];
 const VIDEO_MAX: u32 = 512;

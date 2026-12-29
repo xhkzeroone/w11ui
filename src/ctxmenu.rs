@@ -108,6 +108,17 @@ pub fn item(ui: &mut Ui, icon: Option<Icon>, text: &str, shortcut: &str, enabled
     }
 }
 
+/// Mục menu có icon, kiểu radio như menu Xem / Sắp xếp của Windows 11: mục đang chọn có chấm
+/// màu nhấn ở mép trái, trước icon.
+pub fn check_icon(ui: &mut Ui, checked: bool, icon: Icon, text: &str, shortcut: &str) -> Response {
+    let resp = item(ui, Some(icon), text, shortcut, true);
+    if checked && ui.is_rect_visible(resp.rect) {
+        let c = crate::tokens::colors(ui.visuals()).accent;
+        ui.painter().circle_filled(pos2(resp.rect.min.x + 5.5, resp.rect.center().y), 3.0, c);
+    }
+    resp
+}
+
 /// Mục menu có dấu tích khi `checked` (thay cho checkbox/radio).
 pub fn check(ui: &mut Ui, checked: bool, text: &str) -> Response {
     if checked { item(ui, Some(Icon::Check), text, "", true) } else { item(ui, None, text, "", true) }
