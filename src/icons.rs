@@ -1244,6 +1244,37 @@ pub fn folder(ui: &Ui, rect: Rect) {
     }
 }
 
+/// Thumbnail của ảnh / video (`uri`, vd. `file:///…`) vừa trong `rect`, giữ tỉ lệ của ảnh
+/// (không kéo giãn thành ô vuông), bo góc `radius`; video có nút play mờ ở giữa. Trả `false` khi
+/// chưa nạp xong: chỗ gọi vẽ icon loại tệp thay (không hiện vòng xoay).
+pub fn thumbnail(ui: &Ui, rect: Rect, uri: &str, video: bool, radius: u8) -> bool {
+    let img = egui::Image::new(uri.to_string())
+        .maintain_aspect_ratio(true)
+        .fit_to_exact_size(rect.size())
+        .corner_radius(radius)
+        .show_loading_spinner(false);
+    let Ok(egui::load::TexturePoll::Ready { texture }) = img.load_for_size(ui.ctx(), rect.size()) else {
+        return false;
+    };
+    // `paint_at` lấp đầy đúng rect được đưa: tự tính khung vừa ô theo cỡ thật của ảnh
+    let size = texture.size;
+    let k = (rect.width() / size.x.max(1.0)).min(rect.height() / size.y.max(1.0));
+    img.paint_at(ui, Rect::from_center_size(rect.center(), size * k));
+    if video {
+        play_badge(ui.painter(), rect.center(), (rect.width() * 0.2).clamp(8.0, 16.0));
+    }
+    true
+}
+
+/// Nút "play" tròn mờ (bán kính `r`) vẽ lên thumbnail video.
+fn play_badge(p: &Painter, c: Pos2, r: f32) {
+    p.circle_filled(c, r, Color32::from_black_alpha(140));
+    p.circle_stroke(c, r, Stroke::new(1.0, Color32::from_white_alpha(150)));
+    let k = r / 13.0;
+    let t = vec![pos2(c.x - 4.0 * k, c.y - 6.5 * k), pos2(c.x - 4.0 * k, c.y + 6.5 * k), pos2(c.x + 7.0 * k, c.y)];
+    p.add(Shape::convex_polygon(t, Color32::WHITE, Stroke::NONE));
+}
+
 /// Icon một địa điểm (Home, Downloads, This PC…): theo theme, dự phòng icon nét.
 pub fn place(ui: &Ui, rect: Rect, icon: Icon) {
     if !paint_nav(ui.painter(), rect, icon, ui.visuals().dark_mode) && !paint_theme(ui, rect, theme_names(icon)) {
