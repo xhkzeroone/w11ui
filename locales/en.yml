@@ -5,6 +5,19 @@ w11ui:
   close: Close
   new_tab: New tab
   close_tab: Close tab
+  ct:
+    default: Follow the theme
+    background: Background
+    text: Text
+    night: Night
+    black: Black
+    midnight: Midnight
+    phosphor: Green phosphor
+    amber: Amber
+    paper: Paper
+    cream: Cream
+    sepia: Sepia
+    mint: Mint
   fd:
     title_open: Open
     title_save: Save As

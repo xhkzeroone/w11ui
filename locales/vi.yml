@@ -5,6 +5,19 @@ w11ui:
   close: Đóng
   new_tab: Thẻ mới
   close_tab: Đóng thẻ
+  ct:
+    default: Theo giao diện
+    background: Nền
+    text: Chữ
+    night: Đêm
+    black: Đen
+    midnight: Nửa đêm
+    phosphor: Phosphor xanh
+    amber: Hổ phách
+    paper: Giấy trắng
+    cream: Kem
+    sepia: Sepia
+    mint: Bạc hà
   fd:
     title_open: Mở
     title_save: Lưu thành

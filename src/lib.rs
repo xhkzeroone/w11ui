@@ -6,6 +6,7 @@
 //! - [`button`]: nút có chữ Accent / Standard / Danger (cao 30, bo 6, focus bàn phím).
 //! - [`check`]: ô đánh dấu (16 × 16, bật = nền accent).
 //! - [`tokens`]: số đo và màu của ngôn ngữ thiết kế W11 (khoảng cách, cỡ, bo góc, màu theo theme).
+//! - [`colortheme`]: màu nền / màu chữ của vùng văn bản: chủ đề có sẵn và chọn tự do.
 //! - [`icons`]: bộ icon vector tự vẽ (không cần font emoji hay icon theme).
 //! - [`chrome`]: khung cửa sổ tự vẽ — title bar, 3 nút điều khiển, kéo cạnh để resize.
 //! - [`tabs`]: thanh tab đặt trong title bar.
@@ -26,6 +27,7 @@ pub mod appmenu;
 pub mod button;
 pub mod check;
 pub mod chrome;
+pub mod colortheme;
 pub mod ctxmenu;
 pub mod dnd;
 pub mod dbusmenu;
