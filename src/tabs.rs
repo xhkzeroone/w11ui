@@ -6,6 +6,7 @@ use rust_i18n::t;
 use crate::chrome;
 use crate::icons::{self, FileKind, Icon};
 
+#[derive(Clone, Debug, PartialEq)]
 pub enum TabIcon {
     None,
     Folder,
@@ -13,6 +14,8 @@ pub enum TabIcon {
     Line(Icon, Option<Color32>),
     /// Nơi điều hướng (This PC, Home…): icon khối màu như sidebar ([`icons::place`]).
     Place(Icon),
+    /// Ổ đĩa: icon như ở sidebar và This PC ([`icons::paint_drive`]).
+    Drive(icons::DriveKind),
     File(FileKind, String),
 }
 
@@ -125,6 +128,10 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
             }
             TabIcon::Place(icon) => {
                 icons::place(ui, ir, *icon);
+                text_x = ir.max.x + 8.0;
+            }
+            TabIcon::Drive(kind) => {
+                icons::paint_drive(painter, ir, *kind);
                 text_x = ir.max.x + 8.0;
             }
             TabIcon::Line(icon, c) => {

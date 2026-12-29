@@ -799,50 +799,118 @@ pub enum DriveKind {
     System,
     /// USB, thẻ nhớ
     Usb,
+    /// iPhone, iPad cắm cáp (AFC): điện thoại viền tròn, đảo camera dạng viên thuốc
+    Iphone,
+    /// Điện thoại Android cắm cáp (MTP): camera đục lỗ, màn xanh lá
+    Android,
 }
 
-/// Icon ổ đĩa nhiều màu kiểu Windows 11 (tự vẽ, không theo icon theme).
+/// Tô `shape` (một hình tô đặc, không viền) bằng gradient tuyến tính: màu `a` ở `from`, `b` ở `to`.
+fn grad(p: &Painter, shape: Shape, from: Pos2, a: Color32, to: Pos2, b: Color32) {
+    use egui::epaint::{Mesh, TessellationOptions, Tessellator};
+    let mut t = Tessellator::new(p.pixels_per_point(), TessellationOptions::default(), [1, 1], vec![]);
+    let mut mesh = Mesh::default();
+    t.tessellate_shape(shape, &mut mesh);
+    let d = to - from;
+    let len2 = d.length_sq().max(1e-6);
+    for v in &mut mesh.vertices {
+        let k = ((v.pos - from).dot(d) / len2).clamp(0.0, 1.0);
+        // đỉnh viền khử răng cưa có alpha thấp: giữ độ phủ đó
+        v.color = a.lerp_to_gamma(b, k).gamma_multiply(v.color.a() as f32 / 255.0);
+    }
+    p.add(Shape::mesh(mesh));
+}
+
+/// Hình chữ nhật bo góc tô gradient dọc (trên `top`, dưới `bottom`).
+fn grad_rect(p: &Painter, r: Rect, cr: CornerRadius, top: Color32, bottom: Color32) {
+    grad(p, Shape::Rect(egui::epaint::RectShape::filled(r, cr, Color32::WHITE)), r.center_top(), top, r.center_bottom(), bottom);
+}
+
+/// Icon ổ đĩa nhiều màu kiểu Windows 11 (tự vẽ, không theo icon theme): khối ổ nằm ngang nhìn
+/// hơi từ trên xuống, mặt trên sáng, mặt trước tối hơn có khe và đèn xanh.
 pub fn paint_drive(p: &Painter, rect: Rect, kind: DriveKind) {
     let rect = fit_square(rect);
     let m = M(rect);
     let cr = |v: f32| CornerRadius::same(m.s(v).round().max(1.0) as u8);
+    let big = rect.width() >= 28.0;
+    let thin = m.s(0.03).max(0.7);
+    let rgb = Color32::from_rgb;
     match kind {
         DriveKind::Disk | DriveKind::System => {
-            // thân ổ: mặt trên sáng, mặt trước tối hơn, viền mảnh
-            let body = m.r(0.04, 0.22, 0.96, 0.80);
-            p.rect_filled(body.translate(vec2(0.0, m.s(0.03))), cr(0.09), Color32::from_black_alpha(40)); // bóng
-            p.rect_filled(body, cr(0.09), Color32::from_rgb(0x8C, 0x96, 0xA1));
-            let top = m.r(0.04, 0.22, 0.96, 0.60);
-            p.rect_filled(top, cr(0.09), Color32::from_rgb(0xE4, 0xE8, 0xEC));
-            // vệt sáng mép trên
-            p.line_segment([m.p(0.13, 0.25), m.p(0.87, 0.25)], Stroke::new(m.s(0.02).max(0.6), Color32::WHITE));
+            let body = m.r(0.04, 0.28, 0.96, 0.80);
+            // bóng mềm dưới khối
+            grad_rect(p, body.translate(vec2(0.0, m.s(0.03))), cr(0.12), Color32::from_black_alpha(0), Color32::from_black_alpha(45));
+            // mặt trước (cả khối), rồi mặt trên phủ lên phần trên
+            grad_rect(p, body, cr(0.12), rgb(0x9C, 0xA7, 0xB3), rgb(0x66, 0x71, 0x7D));
+            let top = m.r(0.04, 0.28, 0.96, 0.62);
+            grad_rect(p, top, CornerRadius { nw: cr(0.12).nw, ne: cr(0.12).ne, sw: cr(0.04).sw, se: cr(0.04).se }, rgb(0xF7, 0xF9, 0xFB), rgb(0xD3, 0xDA, 0xE1));
+            // mép sáng trên cùng và nếp giữa hai mặt
+            p.line_segment([m.p(0.12, 0.30), m.p(0.88, 0.30)], Stroke::new(thin, Color32::from_white_alpha(200)));
+            p.line_segment([m.p(0.05, 0.62), m.p(0.95, 0.62)], Stroke::new(thin, rgb(0x7A, 0x85, 0x91)));
             // mặt trước: khe và đèn
-            let front = m.r(0.04, 0.58, 0.96, 0.80);
-            p.rect_filled(front, CornerRadius { nw: 0, ne: 0, sw: cr(0.09).sw, se: cr(0.09).se }, Color32::from_rgb(0x6F, 0x7A, 0x86));
-            p.line_segment([m.p(0.14, 0.69), m.p(0.60, 0.69)], Stroke::new(m.s(0.025).max(0.8), Color32::from_rgb(0x55, 0x5F, 0x6A)));
-            p.circle_filled(m.p(0.82, 0.69), m.s(0.045).max(1.2), Color32::from_rgb(0x3D, 0xD6, 0x8C));
-            p.rect_stroke(body, cr(0.09), Stroke::new(m.s(0.015).max(0.5), Color32::from_rgb(0x5C, 0x66, 0x71)), egui::StrokeKind::Inside);
+            p.line_segment([m.p(0.13, 0.71), m.p(0.56, 0.71)], Stroke::new(m.s(0.04).max(0.9), rgb(0x48, 0x52, 0x5D)));
+            let led = m.p(0.83, 0.71);
+            let lr = m.s(0.05).max(1.2);
+            grad(p, Shape::circle_filled(led, lr, Color32::WHITE), led - vec2(0.0, lr), rgb(0x8A, 0xF5, 0xB8), led + vec2(0.0, lr), rgb(0x18, 0xA5, 0x58));
+            p.rect_stroke(body, cr(0.12), Stroke::new(thin, rgb(0x55, 0x5F, 0x6A)), egui::StrokeKind::Inside);
             if kind == DriveKind::System {
-                // ổ hệ thống: dải màu nhấn trên mặt trên
-                p.rect_filled(m.r(0.14, 0.33, 0.50, 0.47), cr(0.03), Color32::from_rgb(0x1E, 0x88, 0xE5));
-                p.rect_filled(m.r(0.14, 0.33, 0.27, 0.47), cr(0.03), Color32::from_rgb(0x64, 0xB5, 0xF6));
+                // ổ hệ thống: nhãn xanh trên mặt trên
+                let lab = m.r(0.13, 0.37, 0.43, 0.54);
+                grad_rect(p, lab, cr(0.04), rgb(0x5C, 0xBA, 0xFF), rgb(0x0E, 0x62, 0xC6));
+                if big {
+                    p.line_segment([m.p(0.51, 0.455), m.p(0.80, 0.455)], Stroke::new(m.s(0.035), rgb(0xA9, 0xB4, 0xC0)));
+                }
             }
         }
         DriveKind::Usb => {
-            // USB nằm ngang: đầu cắm kim loại bên trái, thân tối, nắp nhấn màu bên phải
-            p.rect_filled(m.r(0.08, 0.36, 0.94, 0.70).translate(vec2(0.0, m.s(0.03))), cr(0.08), Color32::from_black_alpha(40));
-            let plug = m.r(0.06, 0.41, 0.32, 0.65);
-            p.rect_filled(plug, cr(0.02), Color32::from_rgb(0xC9, 0xCF, 0xD6));
-            p.rect_stroke(plug, cr(0.02), Stroke::new(m.s(0.012).max(0.5), Color32::from_rgb(0x8A, 0x93, 0x9C)), egui::StrokeKind::Inside);
-            for x in [0.13, 0.22] {
-                p.rect_filled(m.r(x, 0.47, x + 0.05, 0.52), CornerRadius::ZERO, Color32::from_rgb(0x55, 0x5F, 0x6A));
+            // USB nằm ngang: đầu cắm kim loại bên trái, thân xám đậm, đèn xanh
+            let body = m.r(0.30, 0.30, 0.96, 0.74);
+            grad_rect(p, m.r(0.06, 0.30, 0.96, 0.74).translate(vec2(0.0, m.s(0.03))), cr(0.10), Color32::from_black_alpha(0), Color32::from_black_alpha(45));
+            let plug = m.r(0.05, 0.38, 0.33, 0.66);
+            grad_rect(p, plug, cr(0.03), rgb(0xF0, 0xF3, 0xF6), rgb(0xA8, 0xB2, 0xBC));
+            p.rect_stroke(plug, cr(0.03), Stroke::new(thin, rgb(0x7E, 0x88, 0x93)), egui::StrokeKind::Inside);
+            for x in [0.11, 0.21] {
+                p.rect_filled(m.r(x, 0.46, x + 0.06, 0.53), CornerRadius::ZERO, rgb(0x5A, 0x64, 0x6F));
             }
-            let body = m.r(0.30, 0.34, 0.94, 0.72);
-            p.rect_filled(body, cr(0.08), Color32::from_rgb(0x46, 0x50, 0x5B));
-            p.rect_filled(m.r(0.30, 0.34, 0.94, 0.52), cr(0.08), Color32::from_rgb(0x5D, 0x68, 0x74));
-            p.line_segment([m.p(0.36, 0.365), m.p(0.88, 0.365)], Stroke::new(m.s(0.018).max(0.5), Color32::from_rgb(0x8A, 0x95, 0xA1)));
-            p.rect_filled(m.r(0.80, 0.34, 0.94, 0.72), CornerRadius { nw: 0, sw: 0, ne: cr(0.08).ne, se: cr(0.08).se }, Color32::from_rgb(0xF5, 0x7C, 0x3A));
-            p.circle_filled(m.p(0.70, 0.53), m.s(0.035).max(1.2), Color32::from_rgb(0x3D, 0xD6, 0x8C));
+            grad_rect(p, body, cr(0.10), rgb(0x95, 0xA1, 0xAE), rgb(0x55, 0x60, 0x6C));
+            p.line_segment([m.p(0.37, 0.33), m.p(0.90, 0.33)], Stroke::new(thin, Color32::from_white_alpha(120)));
+            // nhãn sáng trên thân
+            if big {
+                p.rect_filled(m.r(0.42, 0.44, 0.72, 0.60), cr(0.03), Color32::from_white_alpha(46));
+            }
+            let led = m.p(0.84, 0.52);
+            let lr = m.s(0.045).max(1.1);
+            grad(p, Shape::circle_filled(led, lr, Color32::WHITE), led - vec2(0.0, lr), rgb(0x8A, 0xF5, 0xB8), led + vec2(0.0, lr), rgb(0x18, 0xA5, 0x58));
+            p.rect_stroke(body, cr(0.10), Stroke::new(thin, rgb(0x40, 0x49, 0x53)), egui::StrokeKind::Inside);
+        }
+        DriveKind::Iphone | DriveKind::Android => {
+            // điện thoại đứng: khung tối, màn gradient có vệt sáng chéo
+            let apple = kind == DriveKind::Iphone;
+            let body = m.r(0.22, 0.04, 0.78, 0.96);
+            grad_rect(p, body.translate(vec2(0.0, m.s(0.03))), cr(0.14), Color32::from_black_alpha(0), Color32::from_black_alpha(45));
+            grad_rect(p, body, cr(0.14), rgb(0x76, 0x80, 0x8B), rgb(0x3A, 0x42, 0x4B));
+            let scr = body.shrink(m.s(0.045).max(1.0));
+            let (hi, lo) = if apple {
+                (rgb(0x7E, 0xC8, 0xFF), rgb(0x2B, 0x5B, 0xD6))
+            } else {
+                (rgb(0x8C, 0xE8, 0xA8), rgb(0x10, 0x8A, 0x6A))
+            };
+            grad(p, Shape::Rect(egui::epaint::RectShape::filled(scr, cr(0.10), Color32::WHITE)), scr.left_top(), hi, scr.right_bottom(), lo);
+            poly(p, vec![scr.left_top() + vec2(m.s(0.02), m.s(0.06)), m.p(0.62, 0.11), m.p(0.29, 0.58)], Color32::from_white_alpha(46), Stroke::NONE);
+            let dark = rgb(0x14, 0x18, 0x1D);
+            if apple {
+                // đảo camera dạng viên thuốc giữa mép trên
+                let pill = Rect::from_center_size(m.p(0.5, 0.14), vec2(m.s(0.20), m.s(0.055).max(1.4)));
+                p.rect_filled(pill, CornerRadius::same(255), dark);
+            } else {
+                // camera đục lỗ giữa mép trên
+                p.circle_filled(m.p(0.5, 0.14), m.s(0.035).max(0.9), dark);
+            }
+            // thanh vuốt dưới màn
+            if big {
+                p.rect_filled(Rect::from_center_size(m.p(0.5, 0.86), vec2(m.s(0.18), m.s(0.025))), CornerRadius::same(255), Color32::from_white_alpha(170));
+            }
+            p.rect_stroke(body, cr(0.14), Stroke::new(thin, rgb(0x2A, 0x30, 0x37)), egui::StrokeKind::Inside);
         }
     }
 }
