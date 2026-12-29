@@ -27,6 +27,10 @@ Windows 11 style UI toolkit for egui/eframe apps on Linux (KDE Plasma first, Way
 Used by [fexplorer](https://github.com/xhkzeroone/fexplorer) (File Explorer) and
 [notepad](https://github.com/xhkzeroone/notepad) (Notepad).
 
+## Design language
+
+The rules every app on w11ui follows (spacing, frame, icons, controls, per-tab state) are in [`docs/design/`](docs/design/README.md) (Vietnamese), with a checklist in [`docs/design/rules-checklist.md`](docs/design/rules-checklist.md).
+
 ## Usage
 
 ```toml
