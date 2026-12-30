@@ -480,3 +480,24 @@ pub fn dialog_buttons(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
         add(ui);
     });
 }
+
+/// Nội dung của một panel kéo giãn được (`Panel::left/right(..).resizable(true)`): độ rộng là độ
+/// rộng mặc định hoặc độ rộng người dùng kéo, nội dung không bao giờ đẩy panel rộng ra. Nội dung
+/// quá khổ bị cắt ở mép (nên tự xuống dòng hoặc cuộn).
+///
+/// Không có nó, egui nới panel cho vừa nội dung và nhớ độ rộng đó; nội dung đặt độ rộng theo chỗ
+/// trống mà cộng lề sai vài px (vd. `set_width(available - 12)` trong `Frame::group`, lề thật 14)
+/// làm panel rộng thêm vài px mỗi khung hình tới khi chạm `size_range`.
+pub fn contain<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    add(&mut contained(ui))
+}
+
+/// Như [`contain`], dạng một dòng ở đầu panel: `let ui = &mut w11ui::chrome::contained(ui);`.
+/// Chiếm trước toàn bộ chỗ của panel rồi trả Ui con vẽ trong đó (bị cắt ở mép).
+pub fn contained(ui: &mut egui::Ui) -> egui::Ui {
+    let rect = ui.available_rect_before_wrap();
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(*ui.layout()));
+    child.set_clip_rect(rect.intersect(ui.clip_rect()));
+    ui.advance_cursor_after_rect(rect);
+    child
+}

@@ -82,7 +82,7 @@ Theo fexplorer (nút Preview pane), wphotos (Thông tin), wmarkdown (Outline).
 - **Icon:** `Icon::PreviewPane`. Dùng icon khác chỉ khi nội dung pane có icon riêng quen thuộc: `Info` cho thông tin, `ViewTree` cho Outline.
 - **Gợi ý:** `Tên pane (phím)`, ví dụ `Lệnh curl (Alt+P)`. Phím mặc định **Alt+P**, như Explorer.
 - **Menu:** có mục dạng check trong menu **Xem** cùng tên, cùng phím.
-- **Pane:** `egui::Panel::right(...)`, trượt ra (`show_collapsible`), kéo được mép. Pane nhớ trạng thái mở. Cửa sổ quá hẹp thì pane tạm ẩn nhưng vẫn nhớ là đang bật.
+- **Pane:** `egui::Panel::right(...)`, trượt ra (`show_collapsible`), kéo được mép. Pane nhớ trạng thái mở. Cửa sổ quá hẹp thì pane tạm ẩn nhưng vẫn nhớ là đang bật. Chỉ người dùng đổi độ rộng: thân pane mở bằng `w11ui::chrome::contained(ui)`, nội dung không bao giờ đẩy pane rộng ra (xem checklist).
 - **Trong pane:** hàng tiêu đề cao 30 (`body-strong` + các nút dồn phải, nút × đóng ở cuối), thẳng hàng với hàng tiêu đề của pane bên cạnh.
 
 ## Thanh trạng thái — 30 px, `surface-title`

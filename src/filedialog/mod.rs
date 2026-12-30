@@ -1473,6 +1473,8 @@ impl FileDialog {
             .size_range(150.0..=360.0)
             .frame(egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(egui::Margin::symmetric(tk::INSET_SIDEBAR, 0)))
             .show(ui, |ui| {
+                // chỉ người dùng đổi độ rộng: nội dung không đẩy menu trái rộng ra
+                let ui = &mut crate::chrome::contained(ui);
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     // 6 above the first row, so it never touches the command bar (as fexplorer)
                     ui.add_space(tk::SPACE_6);

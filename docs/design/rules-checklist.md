@@ -12,6 +12,7 @@ Mỗi app đi hết danh sách, đánh dấu từng dòng. Bố cục riêng ch�
 - [ ] Khoảng dọc theo bảng quan hệ (4 / 8 / 12 / 16 / 24 / 40).
 - [ ] Không gì chạm mép vùng: panel trái/phải/dưới và thanh ngang có lề bốn phía; nền hover / chọn của hàng lùi 4 mỗi bên, 1 trên dưới (`tokens::row_fill_rect`), không chạm đường kẻ `|`.
 - [ ] Panel / tool window mặc định và tối thiểu đủ cao để mọi nút của nó hiện trọn.
+- [ ] **Panel kéo giãn được (`.resizable(true)`) không bao giờ tự giãn theo nội dung**: độ rộng (cao) là mặc định hoặc do người dùng kéo. Thân panel luôn mở bằng `let ui = &mut w11ui::chrome::contained(ui);` (hoặc `chrome::contain(ui, |ui| ..)`); nội dung quá khổ thì xuống dòng, cuộn hoặc bị cắt ở mép. Không có nó, egui nới panel vừa nội dung và nhớ lại: chỉ cần một `set_width(chỗ trống − lề)` trừ sai vài px là panel rộng thêm mỗi khung hình tới khi chạm `size_range` (lỗi đã lặp ở nhiều app).
 
 ## Tab
 - [ ] Tab mới (nút +, Ctrl+T) thêm vào **cuối** dải tab, **lần nào cũng thêm**: không chặn, không giới hạn số tab, kể cả khi tab đang mở hay một tab khác đã là trang Bắt đầu.
