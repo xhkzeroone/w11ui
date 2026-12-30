@@ -2,7 +2,7 @@
 //! Icon file kiểu Windows 11 (folder vàng, trang giấy gấp góc + nhãn màu theo loại)
 //! và icon nét (line icon) cho toolbar, sidebar, menu.
 
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, Vec2};
 
 /// Loại tệp, dùng để chọn icon và màu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -1226,15 +1226,62 @@ pub fn theme_uri<S: AsRef<str>>(names: &[S]) -> Option<String> {
     names.iter().find_map(|n| crate::xdg::icon_uri_ready(n.as_ref()))
 }
 
-/// Vẽ icon theme vào `rect`; trả `false` nếu theme không có.
-pub fn paint_theme<S: AsRef<str>>(ui: &Ui, rect: Rect, names: &[S]) -> bool {
-    match theme_uri(names) {
-        Some(uri) => {
-            egui::Image::new(uri).paint_at(ui, rect);
+/// Thời gian ảnh hiện dần (icon theme, icon ứng dụng, thumbnail, ảnh xem trước).
+pub const FADE_IN: f32 = 0.12;
+
+/// Trạng thái nạp một ảnh, xem [`fade_in`].
+pub enum Fade {
+    /// Đang nạp: không vẽ gì (không vòng xoay), hoặc vẽ icon thay thế.
+    Pending,
+    /// Đã có: `alpha` 0→1 trong [`FADE_IN`] nếu từng phải chờ, 1 ngay nếu có sẵn từ đầu;
+    /// `size` là cỡ thật của ảnh (điểm).
+    Ready { alpha: f32, size: Vec2 },
+    /// Không nạp được: chỗ gọi vẽ icon dự phòng.
+    Failed,
+}
+
+/// Một cách dùng chung cho mọi ảnh nạp không đồng bộ: không vòng xoay, không đổi hình giữa
+/// chừng; ảnh phải chờ thì hiện dần, ảnh có sẵn thì hiện ngay. Gọi mỗi khung hình với cùng `img`
+/// và `size` (cỡ sẽ vẽ).
+pub fn fade_in(ui: &Ui, img: &egui::Image<'_>, size: Vec2) -> Fade {
+    let ctx = ui.ctx();
+    let key = img.source(ctx).uri().map(str::to_owned);
+    let id = egui::Id::unique("w11ui-fade-in").with((key, size.x as u32, size.y as u32));
+    match img.load_for_size(ctx, size) {
+        Ok(egui::load::TexturePoll::Ready { texture }) => {
+            Fade::Ready { alpha: ctx.animate_bool_with_time(id, true, FADE_IN), size: texture.size }
+        }
+        Ok(egui::load::TexturePoll::Pending { .. }) => {
+            ctx.animate_bool_with_time(id, false, FADE_IN);
+            Fade::Pending
+        }
+        Err(_) => Fade::Failed,
+    }
+}
+
+/// Màu tint cho độ mờ `alpha` (nhân với ảnh).
+pub fn fade_tint(alpha: f32) -> Color32 {
+    Color32::from_white_alpha((alpha.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
+/// Vẽ ảnh `uri` (icon theme, icon ứng dụng…) vào `rect` theo [`fade_in`]; trả `false` nếu không
+/// nạp được (chỗ gọi vẽ icon dự phòng). Đang nạp thì để trống.
+pub fn paint_uri(ui: &Ui, rect: Rect, uri: impl Into<String>) -> bool {
+    let img = egui::Image::new(uri.into()).show_loading_spinner(false);
+    match fade_in(ui, &img, rect.size()) {
+        Fade::Ready { alpha, .. } => {
+            img.tint(fade_tint(alpha)).paint_at(ui, rect);
             true
         }
-        None => false,
+        Fade::Pending => true,
+        Fade::Failed => false,
     }
+}
+
+/// Vẽ icon theme vào `rect`; trả `false` nếu theme không có icon này (hoặc chưa có chỉ mục icon,
+/// hoặc ảnh lỗi): chỗ gọi vẽ icon tự vẽ thay. Đang nạp thì để trống rồi hiện dần ([`fade_in`]).
+pub fn paint_theme<S: AsRef<str>>(ui: &Ui, rect: Rect, names: &[S]) -> bool {
+    theme_uri(names).is_some_and(|uri| paint_uri(ui, rect, uri))
 }
 
 /// Icon thư mục: theo theme, dự phòng tự vẽ.
@@ -1245,25 +1292,32 @@ pub fn folder(ui: &Ui, rect: Rect) {
 }
 
 /// Thumbnail của ảnh / video (`uri`, vd. `file:///…`) vừa trong `rect`, giữ tỉ lệ của ảnh
-/// (không kéo giãn thành ô vuông), bo góc `radius`; video có nút play mờ ở giữa. Trả `false` khi
-/// chưa nạp xong: chỗ gọi vẽ icon loại tệp thay (không hiện vòng xoay).
-pub fn thumbnail(ui: &Ui, rect: Rect, uri: &str, video: bool, radius: u8) -> bool {
+/// (không kéo giãn thành ô vuông), bo góc `radius`; video có nút play mờ ở giữa. Chưa nạp xong
+/// (hoặc lỗi) thì `fallback` vẽ icon loại tệp; nạp xong thì thumbnail hiện dần đè lên icon đang mờ
+/// đi ([`fade_in`]), không vòng xoay.
+pub fn thumbnail(ui: &mut Ui, rect: Rect, uri: &str, video: bool, radius: u8, fallback: impl FnOnce(&Ui)) {
     let img = egui::Image::new(uri.to_string())
         .maintain_aspect_ratio(true)
         .fit_to_exact_size(rect.size())
         .corner_radius(radius)
         .show_loading_spinner(false);
-    let Ok(egui::load::TexturePoll::Ready { texture }) = img.load_for_size(ui.ctx(), rect.size()) else {
-        return false;
+    let (alpha, size) = match fade_in(ui, &img, rect.size()) {
+        Fade::Ready { alpha, size } => (alpha, size),
+        Fade::Pending | Fade::Failed => return fallback(ui),
     };
-    // `paint_at` lấp đầy đúng rect được đưa: tự tính khung vừa ô theo cỡ thật của ảnh
-    let size = texture.size;
-    let k = (rect.width() / size.x.max(1.0)).min(rect.height() / size.y.max(1.0));
-    img.paint_at(ui, Rect::from_center_size(rect.center(), size * k));
-    if video {
-        play_badge(ui.painter(), rect.center(), (rect.width() * 0.2).clamp(8.0, 16.0));
+    if alpha < 1.0 {
+        let mut under = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+        under.multiply_opacity(1.0 - alpha);
+        fallback(&under);
     }
-    true
+    // `paint_at` lấp đầy đúng rect được đưa: tự tính khung vừa ô theo cỡ thật của ảnh
+    let k = (rect.width() / size.x.max(1.0)).min(rect.height() / size.y.max(1.0));
+    img.tint(fade_tint(alpha)).paint_at(ui, Rect::from_center_size(rect.center(), size * k));
+    if video {
+        let mut p = ui.painter().clone();
+        p.multiply_opacity(alpha);
+        play_badge(&p, rect.center(), (rect.width() * 0.2).clamp(8.0, 16.0));
+    }
 }
 
 /// Nút "play" tròn mờ (bán kính `r`) vẽ lên thumbnail video.

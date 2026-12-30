@@ -742,7 +742,15 @@ fn icon_index() -> std::sync::Arc<IconIndex> {
     if let Some(i) = ICON_INDEX.read().unwrap().clone() {
         return i;
     }
-    let i = std::sync::Arc::new(build_icon_index());
+    let i = match read_icon_cache() {
+        Some(i) => i,
+        None => {
+            let i = build_icon_index();
+            write_icon_cache(&i);
+            i
+        }
+    };
+    let i = std::sync::Arc::new(i);
     *ICON_INDEX.write().unwrap() = Some(i.clone());
     i
 }
@@ -751,6 +759,81 @@ fn icon_index() -> std::sync::Arc<IconIndex> {
 pub fn reload_icon_theme() {
     *ICON_INDEX.write().unwrap() = None;
     warm_up_icons();
+}
+
+/// File đệm chỉ mục icon (như `icon-theme.cache` của GTK / bộ đệm icon của KDE): quét theme mất
+/// ~150 ms, đọc file đệm vài ms, nên icon theme có ngay từ khung hình đầu.
+fn icon_cache_file() -> PathBuf {
+    let base = match std::env::var_os("XDG_CACHE_HOME") {
+        Some(d) if !d.is_empty() => PathBuf::from(d),
+        _ => home().join(".cache"),
+    };
+    base.join("w11ui").join("icon-index")
+}
+
+/// Dòng đầu file đệm: theme đang dùng (đổi theme thì file đệm không còn dùng được).
+fn icon_cache_header() -> String {
+    format!("w11ui-icon-index 1 {}", current_icon_theme())
+}
+
+fn read_icon_cache() -> Option<IconIndex> {
+    let txt = fs::read_to_string(icon_cache_file()).ok()?;
+    let mut lines = txt.lines();
+    if lines.next()? != icon_cache_header() {
+        return None;
+    }
+    let map = lines.filter_map(|l| l.split_once('\t')).map(|(k, v)| (k.to_string(), PathBuf::from(v))).collect();
+    Some(IconIndex { map })
+}
+
+fn write_icon_cache(idx: &IconIndex) {
+    let f = icon_cache_file();
+    let _ = fs::create_dir_all(f.parent().unwrap());
+    let mut out = icon_cache_header();
+    let mut keys: Vec<_> = idx.map.iter().collect();
+    keys.sort();
+    for (k, v) in keys {
+        let v = v.to_string_lossy();
+        if !k.contains(['\t', '\n']) && !v.contains(['\t', '\n']) {
+            out.push('\n');
+            out.push_str(k);
+            out.push('\t');
+            out.push_str(&v);
+        }
+    }
+    // ghi file tạm rồi đổi tên: app khác đang đọc không thấy file dở dang
+    let tmp = f.with_extension(format!("tmp{}", std::process::id()));
+    if fs::write(&tmp, out).is_ok() {
+        let _ = fs::rename(&tmp, &f);
+    }
+}
+
+/// Nạp chỉ mục icon từ file đệm (nhanh, gọi trước khung hình đầu); `false` nếu chưa có file đệm
+/// cho theme này. Sau đó vẫn nên gọi [`refresh_icon_index`] ở nền để cập nhật.
+pub fn load_icon_cache() -> bool {
+    if ICON_INDEX.read().unwrap().is_some() {
+        return true;
+    }
+    match read_icon_cache() {
+        Some(i) => {
+            *ICON_INDEX.write().unwrap() = Some(std::sync::Arc::new(i));
+            true
+        }
+        None => false,
+    }
+}
+
+/// Quét lại icon theme (chặn luồng gọi) và ghi file đệm; `true` nếu chỉ mục đổi so với đang dùng
+/// (vd. vừa cài thêm icon), khi đó chỗ gọi nên vẽ lại.
+pub fn refresh_icon_index() -> bool {
+    let fresh = build_icon_index();
+    let cur = ICON_INDEX.read().unwrap().clone();
+    if cur.as_ref().is_some_and(|c| c.map == fresh.map) {
+        return false;
+    }
+    write_icon_cache(&fresh);
+    *ICON_INDEX.write().unwrap() = Some(std::sync::Arc::new(fresh));
+    true
 }
 
 fn build_icon_index() -> IconIndex {

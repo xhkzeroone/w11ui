@@ -29,11 +29,16 @@ pub fn install(ctx: &egui::Context, opts: &Options) {
     // icon theme (SVG/PNG từ file://) cần bộ nạp ảnh; ảnh lớn được thu nhỏ trước khi lên GPU
     egui_extras::install_image_loaders(ctx);
     crate::imgload::install(ctx);
-    // quét icon theme + MIME ở nền; xong thì vẽ lại để icon theme hiện ra ngay
+    // chỉ mục icon theme từ file đệm (vài ms) để khung hình đầu đã có icon theme, không phải icon
+    // tự vẽ rồi mới đổi; vẫn quét lại theme + MIME ở nền, chỉ mục đổi thì vẽ lại
+    crate::xdg::load_icon_cache();
     let c = ctx.clone();
     std::thread::spawn(move || {
+        let changed = crate::xdg::refresh_icon_index();
         crate::xdg::warm_up_icons_now();
-        c.request_repaint();
+        if changed {
+            c.request_repaint();
+        }
     });
     if opts.system_fonts {
         install_system_fonts(ctx);

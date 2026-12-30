@@ -3,7 +3,9 @@
 //! Trình tải mặc định của egui_extras nạp ảnh nguyên cỡ: ảnh panorama 19000 px vượt giới hạn
 //! texture của GPU (thường 8192) và làm app crash; trăm thumbnail ảnh 24 MP cũng ngốn hàng GB.
 //! Trình này giải mã ở luồng nền và thu nhỏ theo cỡ cần vẽ (bậc 256…4096 px).
-//! GIF và WebP động chỉ lấy khung hình đầu. SVG và mọi URI khác vẫn để trình tải của egui_extras lo.
+//! GIF và WebP động chỉ lấy khung hình đầu. SVG `file://` (icon theme…) cũng được dựng ở luồng nền,
+//! đúng cỡ cần vẽ: trình tải SVG của egui_extras dựng ngay trên luồng giao diện, cả trăm icon
+//! trong một khung hình làm app khựng. SVG nhúng (`bytes://`) và URI khác vẫn để egui_extras lo.
 
 use egui::load::{ImageLoadResult, ImageLoader, ImagePoll, LoadError, SizeHint, SizedTexture, TextureLoadResult, TextureLoader, TexturePoll};
 use egui::{ColorImage, Context, TextureHandle, TextureOptions, Vec2};
@@ -41,7 +43,11 @@ fn raster_path(uri: &str) -> Option<&str> {
         _ => path,
     };
     let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-    (RASTER.contains(&ext.as_str()) || VIDEO.contains(&ext.as_str())).then_some(path)
+    (RASTER.contains(&ext.as_str()) || VIDEO.contains(&ext.as_str()) || ext == "svg").then_some(path)
+}
+
+fn is_svg(path: &str) -> bool {
+    path.rsplit('.').next().is_some_and(|e| e.eq_ignore_ascii_case("svg"))
 }
 
 fn is_video(path: &str) -> bool {
@@ -50,7 +56,18 @@ fn is_video(path: &str) -> bool {
 }
 
 fn side_for(ctx: &Context, hint: SizeHint, path: &str) -> u32 {
-    let s = bucket(hint, 1.0).min(ctx.input(|i| i.max_texture_side) as u32);
+    let max = ctx.input(|i| i.max_texture_side) as u32;
+    if is_svg(path) {
+        // vector: dựng đúng cỡ vẽ (điểm ảnh thật), không làm tròn lên bậc 256
+        let want = match hint {
+            SizeHint::Width(w) => w,
+            SizeHint::Height(h) => h,
+            SizeHint::Size { width, height, .. } => width.max(height),
+            SizeHint::Scale(_) => 256,
+        };
+        return want.clamp(1, max.min(MAX_SIDE));
+    }
+    let s = bucket(hint, 1.0).min(max);
     if is_video(path) { s.min(VIDEO_MAX) } else { s }
 }
 
@@ -70,6 +87,11 @@ fn bucket(hint: SizeHint, ppp: f32) -> u32 {
 }
 
 fn decode(path: &str, side: u32) -> Result<Arc<ColorImage>, String> {
+    if is_svg(path) {
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        let hint = SizeHint::Size { width: side, height: side, maintain_aspect_ratio: true };
+        return egui_extras::image::load_svg_bytes_with_size(&bytes, hint, &resvg::usvg::Options::default()).map(Arc::new);
+    }
     // Thumbnail nhỏ: dùng cache thumbnail chung của freedesktop (Dolphin, Gwenview… cũng dùng)
     let thumb_dir = thumb_dir(side);
     if let Some(dir) = &thumb_dir {
@@ -355,8 +377,10 @@ impl TextureLoader for ScaledTextureLoader {
                 e.last_used = pass;
                 return Ok(TexturePoll::Ready { texture: SizedTexture::new(e.handle.id(), e.source) });
             }
-            // Bậc cần chưa có: tạm dùng bậc gần nhất đã có (đỡ nháy vòng xoay khi đổi cỡ)
-            let near = c.1.iter().filter(|((u, o, _), _)| u == uri && *o == options).max_by_key(|((_, _, s), _)| *s).map(|(_, e)| SizedTexture::new(e.handle.id(), e.source));
+            // Bậc cần chưa có: tạm dùng bậc gần nhất đã có (đỡ nháy vòng xoay khi đổi cỡ). Trừ SVG:
+            // icon phóng to mờ rồi mới nét là đổi hình giữa chừng; để trống rồi hiện dần thì hơn.
+            let svg = is_svg(path);
+            let near = c.1.iter().filter(|_| !svg).filter(|((u, o, _), _)| u == uri && *o == options).max_by_key(|((_, _, s), _)| *s).map(|(_, e)| SizedTexture::new(e.handle.id(), e.source));
             drop(c);
             match ctx.try_load_image(uri, hint)? {
                 ImagePoll::Pending { size } => {
@@ -365,7 +389,7 @@ impl TextureLoader for ScaledTextureLoader {
                     }
                     // Cỡ lớn (khung xem trước, Quick Look) chưa có: nạp trước bản 256 px (thường có
                     // sẵn trong cache thumbnail) để hiện ngay, rồi thay bằng bản nét khi xong.
-                    if side > 256 {
+                    if side > 256 && !svg {
                         if let Ok(TexturePoll::Ready { texture }) = self.load(ctx, uri, options, SizeHint::Size { width: 256, height: 256, maintain_aspect_ratio: true }) {
                             return Ok(TexturePoll::Ready { texture });
                         }

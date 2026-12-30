@@ -1869,8 +1869,9 @@ impl FileDialog {
                             let icon_rect = Rect::from_center_size(pos2(rect.center().x, rect.min.y + 6.0 + icon / 2.0), vec2(icon, icon));
                             let thumb = (e.kind == FileKind::Image && e.size < 40 * 1024 * 1024 && e.ext != "svg") || e.kind == FileKind::Video;
                             // thumbnail đúng tỉ lệ ảnh; chưa có thì hiện icon loại tệp, không hiện vòng xoay
-                            let shown = thumb && icons::thumbnail(ui, icon_rect, &crate::xdg::file_uri(&e.path), e.kind == FileKind::Video, tk::RADIUS_SM as u8);
-                            if !shown {
+                            if thumb {
+                                icons::thumbnail(ui, icon_rect, &crate::xdg::file_uri(&e.path), e.kind == FileKind::Video, tk::RADIUS_SM as u8, |ui| entry_icon(ui, icon_rect, e, specials));
+                            } else {
                                 entry_icon(ui, icon_rect, e, specials);
                             }
                             let name_rect = Rect::from_min_max(pos2(rect.min.x + 4.0, icon_rect.max.y + 6.0), pos2(rect.max.x - 4.0, rect.max.y - 2.0));
