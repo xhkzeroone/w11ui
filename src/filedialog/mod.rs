@@ -1293,6 +1293,9 @@ impl FileDialog {
                                 let p = self.resolve(&base, &t);
                                 if p.is_dir() {
                                     nav = Some(Loc::Dir(p));
+                                } else if let Some(parent) = p.parent().filter(|d| p.exists() && d.is_dir()) {
+                                    // the path of a file: open the folder that holds it
+                                    nav = Some(Loc::Dir(parent.to_path_buf()));
                                 } else {
                                     self.popup = Some(Popup::Error(t!("w11ui.fd.path_not_found", path = t).into_owned()));
                                 }
