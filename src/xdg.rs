@@ -666,9 +666,18 @@ pub fn launch(app: &DesktopApp, files: &[PathBuf]) -> io::Result<()> {
         if let Some(dir) = files.first().and_then(|f| f.parent()) {
             cmd.current_dir(dir);
         }
-        cmd.process_group(0).spawn()?;
+        reap(cmd.process_group(0).spawn()?);
     }
     Ok(())
+}
+
+/// Chờ tiến trình con thoát ở một luồng riêng, để nó không thành zombie (app được mở chuyển
+/// yêu cầu sang cửa sổ đang chạy rồi thoát ngay, hoặc người dùng đóng nó, khi app mở nó còn sống).
+/// Không dùng SIGCHLD = SIG_IGN: làm hỏng `Command::output()` của chính app và bị app con thừa hưởng.
+pub fn reap(mut child: std::process::Child) {
+    let _ = std::thread::Builder::new().name("w11ui-reap".into()).spawn(move || {
+        let _ = child.wait();
+    });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -932,4 +941,22 @@ pub fn icon_uri_ready(name: &str) -> Option<String> {
     }
     let idx = ICON_INDEX.read().unwrap().clone()?;
     idx.map.get(name).map(|p| format!("file://{}", p.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    /// Tiến trình con đã thoát được thu, không còn nằm lại dạng zombie.
+    #[test]
+    fn reap_leaves_no_zombie() {
+        let c = std::process::Command::new("true").spawn().unwrap();
+        let pid = c.id();
+        super::reap(c);
+        for _ in 0..100 {
+            if !std::path::Path::new(&format!("/proc/{pid}")).exists() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        panic!("tiến trình {pid} vẫn còn (zombie)");
+    }
 }
