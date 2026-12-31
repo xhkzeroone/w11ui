@@ -49,6 +49,8 @@ pub enum Icon {
     Music,
     Videos,
     Pc,
+    /// Mạng: màn hình có dây mạng bên dưới (nhánh Network ở sidebar)
+    Network,
     Drive,
     Trash,
     Search,
@@ -351,6 +353,11 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             p.rect_stroke(m.r(0.06, 0.12, 0.94, 0.7), m.s(0.06), s, egui::StrokeKind::Middle);
             line(p, vec![m.p(0.5, 0.7), m.p(0.5, 0.86)], s);
             line(p, vec![m.p(0.3, 0.88), m.p(0.7, 0.88)], s);
+        }
+        Icon::Network => {
+            p.rect_stroke(m.r(0.2, 0.08, 0.8, 0.5), m.s(0.06), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.5, 0.5), m.p(0.5, 0.86)], s);
+            line(p, vec![m.p(0.08, 0.86), m.p(0.92, 0.86)], s);
         }
         Icon::Documents | Icon::Open => {
             line(p, vec![m.p(0.62, 0.06), m.p(0.2, 0.06), m.p(0.2, 0.94), m.p(0.8, 0.94), m.p(0.8, 0.24), m.p(0.62, 0.06), m.p(0.62, 0.24), m.p(0.8, 0.24)], s);
@@ -709,6 +716,13 @@ pub fn paint_color(p: &Painter, rect: Rect, icon: Icon, fg: Color32, dark: bool)
             line(p, vec![m.p(0.5, 0.7), m.p(0.5, 0.86)], s);
             line(p, vec![m.p(0.3, 0.88), m.p(0.7, 0.88)], s);
         }
+        Icon::Network => {
+            let screen = m.r(0.2, 0.08, 0.8, 0.5);
+            p.rect_filled(screen, m.s(0.06), tint(blue));
+            p.rect_stroke(screen, m.s(0.06), sb, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.5, 0.5), m.p(0.5, 0.86)], sb);
+            line(p, vec![m.p(0.08, 0.86), m.p(0.92, 0.86)], s);
+        }
         Icon::Documents => {
             line(p, vec![m.p(0.62, 0.06), m.p(0.2, 0.06), m.p(0.2, 0.94), m.p(0.8, 0.94), m.p(0.8, 0.24), m.p(0.62, 0.06), m.p(0.62, 0.24), m.p(0.8, 0.24)], s);
             for y in [0.45, 0.6, 0.75] {
@@ -953,6 +967,18 @@ pub fn paint_nav(p: &Painter, rect: Rect, icon: Icon, dark: bool) -> bool {
             poly(p, vec![m.p(0.1, 0.18), m.p(0.66, 0.18), m.p(0.1, 0.62)], Color32::from_rgb(0x4C, 0xA6, 0xF0), Stroke::NONE);
             p.rect_filled(m.r(0.05, 0.72, 0.95, 0.86), CornerRadius { nw: 0, ne: 0, sw: cr(0.1).sw, se: cr(0.1).se }, Color32::from_rgb(0x2F, 0x35, 0x3C));
             p.rect_filled(m.r(0.44, 0.76, 0.56, 0.82), cr(0.02), Color32::from_rgb(0x4C, 0xA6, 0xF0));
+        }
+        Icon::Network => {
+            // màn hình nhỏ (như This PC) trên dây mạng: cuống, thanh ngang, nút nối xanh
+            let cable = Color32::from_rgb(0x3E, 0x8E, 0xDE);
+            let w = m.s(0.08).max(1.2);
+            p.line_segment([m.p(0.5, 0.56), m.p(0.5, 0.86)], Stroke::new(w, cable));
+            p.line_segment([m.p(0.06, 0.86), m.p(0.94, 0.86)], Stroke::new(w, cable));
+            p.rect_filled(Rect::from_center_size(m.p(0.5, 0.86), vec2(m.s(0.24), m.s(0.16))), cr(0.03), Color32::from_rgb(0x1E, 0x78, 0xD7));
+            p.rect_filled(m.r(0.16, 0.06, 0.84, 0.58), cr(0.07), Color32::from_rgb(0x2F, 0x35, 0x3C));
+            let scr = m.r(0.21, 0.11, 0.79, 0.53);
+            p.rect_filled(scr, cr(0.04), Color32::from_rgb(0x1E, 0x78, 0xD7));
+            poly(p, vec![scr.left_top(), m.p(0.6, 0.11), m.p(0.21, 0.42)], Color32::from_rgb(0x4C, 0xA6, 0xF0), Stroke::NONE);
         }
         Icon::Pc => {
             // màn hình: viền tối, màn xanh có vệt sáng, chân xám
@@ -1227,6 +1253,7 @@ pub fn theme_names(icon: Icon) -> &'static [&'static str] {
         Icon::Music => &["folder-music"],
         Icon::Videos => &["folder-videos", "folder-video"],
         Icon::Pc => &["computer", "user-desktop"],
+        Icon::Network => &["network-workgroup", "folder-network"],
         Icon::Drive => &["drive-harddisk", "drive-harddisk-system"],
         Icon::Trash => &["user-trash", "trashcan_empty"],
         _ => &[],
