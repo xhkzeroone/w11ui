@@ -23,6 +23,7 @@ Windows 11 style UI toolkit for egui/eframe apps on Linux (KDE Plasma first, Way
 - `textinput`: input methods over text-input-v3 with surrounding text.
 - `instance`: a later run hands its files to the window already open (Unix socket) and brings that window to the front; see [Opening apps and files](docs/design/5-open.md).
 - `activation`: bring a window to the front on Wayland (xdg-activation tokens); `xdg::launch` and `xdg::open_detached` pass a fresh token to the app they start.
+- `tile`: live tiles: an app (or its `--tile` command, run by the dock on a schedule) writes its tile as JSON frames from a few templates, and the Start screen of wdock draws them; see [Live tiles](docs/design/6-tiles.md).
 - `i18n`: language selection on top of `rust-i18n`.
 
 Used by [fexplorer](https://github.com/xhkzeroone/fexplorer) (File Explorer) and

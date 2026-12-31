@@ -21,6 +21,7 @@
 //! - [`json`]: tài liệu JSON có vị trí (JSONC, JSON5, JSON Lines), đường dẫn, định dạng, tô màu,
 //!   so sánh theo cấu trúc và cây thu / mở ảo hoá.
 //! - [`instance`]: lần chạy sau gửi file vào cửa sổ đang mở (Unix socket), đưa cửa sổ đó lên.
+//! - [`tile`]: live tile: app ghi nội dung tile (JSON theo mẫu), Start screen của wdock vẽ.
 //! - [`activation`]: đưa cửa sổ lên trước trên Wayland (xdg-activation token).
 //! - [`i18n`]: chọn ngôn ngữ (dựa trên `rust-i18n`, dùng chung locale với app).
 
@@ -49,6 +50,7 @@ pub mod sysconf;
 pub mod tabdrag;
 pub mod tabs;
 pub mod textinput;
+pub mod tile;
 pub mod tokens;
 mod wlthread;
 pub mod xdg;

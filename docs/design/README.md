@@ -124,5 +124,6 @@ Hover, nhấn, chọn: **đổi ngay** (`duration-state 0ms`). Chỉ còn: chuy�
 - [Khác biệt cần sửa](3-fixups.md): bảng từng chỗ các app lệch nhau và luật đã chọn.
 - [Mã](4-code.md): module `w11ui::tokens` (nay ở `src/tokens.rs`).
 - [Mở app và mở file](5-open.md): từ dock, menu Start, fexplorer, app khác: có cửa sổ rồi thì cửa sổ đó lên trước, file thành tab; không đưa lên được thì mở cửa sổ mới.
+- [Live tile](6-tiles.md): app ghi nội dung tile (JSON theo mẫu, có hạn), dock vẽ kiểu Fluent trên Start screen; lưới 48 / khe 8, lật frame 6 giây.
 - [Checklist](rules-checklist.md): mọi luật, để đi hết từng dòng khi áp cho một app.
 - [Components](components/): từng control (số đo, trạng thái, khoảng cách). Tokens máy đọc được: [`tokens.json`](tokens.json).
