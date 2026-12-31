@@ -62,9 +62,9 @@ Giữa hai nhóm `space-32`. Tên nhóm 14 semibold, `text-secondary`, cách til
 
 ## Một tile
 
-- Bo `radius-lg` (8). Nền: `surface-flyout` của theme ở 70 % độ mờ trên lớp blur của Start screen. Có `accent` thì pha thêm accent ở alpha 20 % (tối) / 14 % (sáng). Viền 1 px `stroke-hairline`.
-- Rê chuột: nền sáng thêm một bậc (`fill-subtle-hover` chồng lên), viền `stroke-control-hover`. Nhấn: thu về 97 % quanh tâm. Không có hiệu ứng nghiêng 3D.
-- Focus bàn phím: vòng focus chuẩn, mũi tên đi giữa các tile theo lưới, Enter mở.
+- Bo `radius-lg` (8). Nền: `fill-control` (lớp trong mờ) trên nền phủ của Start screen (gần đặc; trong hơn khi bật blur). Có `accent` thì pha thêm accent ở alpha 20 % (tối) / 14 % (sáng). Viền 1 px `stroke-hairline`.
+- Rê chuột: nền lên `fill-control-hover`, viền `stroke-control-hover`. Nhấn: thu về 97 % quanh tâm. Không có hiệu ứng nghiêng 3D.
+- **ĐỀ XUẤT** Focus bàn phím: vòng focus chuẩn, mũi tên đi giữa các tile theo lưới, Enter mở. (Hiện có: gõ là tìm, Enter mở kết quả đầu, Esc lùi từng bước: bỏ đổi tên → xoá chữ tìm → về trang tile → đóng.)
 - Tên app ở góc dưới trái, 12 regular, lề `space-8`, trên cỡ medium trở lên; small chỉ có icon. Tên một dòng, cắt bằng `…`.
 - Badge: viên tròn cao 16, nền accent, chữ `text-on-accent` 11 semibold, cách góc trên phải `space-4`.
 - Chữ trong frame: `title` 14 semibold, `lines` 12 regular `text-secondary`, `big` 40 light (`big-text`). Mọi chữ một dòng, cắt bằng `…`; chữ trên ảnh (`image`, `peek`) đặt trên dải tối dần ở đáy để luôn đọc được (≥ 4.5:1).
