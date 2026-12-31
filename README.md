@@ -39,6 +39,15 @@ The rules every app on w11ui follows (spacing, frame, icons, controls, per-tab s
 w11ui = { git = "https://github.com/xhkzeroone/w11ui" }
 ```
 
+## Changing w11ui from an app
+
+Every app has its own copy of w11ui (a submodule), so several copies of this repo sit side by side.
+
+1. **Before editing, move the app's copy to the newest w11ui**: `origin`, or a commit not pushed yet in another app's copy (`git fetch <other app>/w11ui HEAD`). Editing an old base means rebasing and building every app twice.
+2. Edit **one** copy and commit there; bring the other copies to that same commit (`git fetch <that copy> HEAD && git checkout --detach <commit>`). Never copy files by hand between copies or commit the same change in several.
+3. In the app, commit its own changes with the new submodule pointer.
+4. Build apps one at a time, and try a shared change on one app before building the rest.
+
 ## License
 
 Copyright (C) 2026 hong.kim
