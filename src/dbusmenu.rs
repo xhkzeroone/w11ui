@@ -273,7 +273,8 @@ fn stale(s: &Shared, id: i32) -> bool {
 struct MenuIface {
     shared: Arc<Mutex<Shared>>,
     tx: Sender<u32>,
-    ctx: egui::Context,
+    /// Đánh thức ứng dụng: có hành động chờ `poll`, hoặc menu vừa được đọc lần đầu.
+    wake: Box<dyn Fn() + Send + Sync>,
     /// Có ai (widget Global Menu) đã đọc menu chưa.
     seen: Arc<std::sync::atomic::AtomicBool>,
 }
@@ -282,7 +283,7 @@ struct MenuIface {
 impl MenuIface {
     fn get_layout(&self, parent_id: i32, recursion_depth: i32, property_names: Vec<String>) -> (u32, Layout) {
         if !self.seen.swap(true, std::sync::atomic::Ordering::Relaxed) {
-            self.ctx.request_repaint();
+            (self.wake)();
         }
         let mut s = self.shared.lock().unwrap();
         let rev = s.revision;
@@ -310,7 +311,7 @@ impl MenuIface {
         let action = self.shared.lock().unwrap().built.get(id).and_then(|n| n.action);
         if let Some(a) = action {
             let _ = self.tx.send(a);
-            self.ctx.request_repaint();
+            (self.wake)();
         }
     }
 
@@ -377,12 +378,19 @@ pub struct GlobalMenu<A> {
 impl<A: Clone> GlobalMenu<A> {
     /// Mở kết nối D-Bus (trên thread riêng) với menu rỗng.
     pub fn start(ctx: &egui::Context) -> Result<Self, String> {
+        let ctx = ctx.clone();
+        Self::start_with(move || ctx.request_repaint())
+    }
+
+    /// Như [`start`](Self::start) nhưng không cần egui, cho tiến trình không có cửa sổ:
+    /// `wake` được gọi (từ thread D-Bus) khi có hành động chờ [`poll`](Self::poll).
+    pub fn start_with(wake: impl Fn() + Send + Sync + 'static) -> Result<Self, String> {
         let mut ids = Ids::default();
         let built = Built::new(convert::<A>(&MenuItem::submenu("root", vec![]), &mut vec![]), &mut ids);
         let shared = Arc::new(Mutex::new(Shared { built, revision: 1, fetched: HashMap::new(), ids }));
         let (tx, rx) = std::sync::mpsc::channel();
         let seen = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let iface = MenuIface { shared: shared.clone(), tx, ctx: ctx.clone(), seen: seen.clone() };
+        let iface = MenuIface { shared: shared.clone(), tx, wake: Box::new(wake), seen: seen.clone() };
         let (ready_tx, ready_rx) = std::sync::mpsc::channel();
         std::thread::Builder::new()
             .name("dbusmenu".into())
@@ -412,6 +420,18 @@ impl<A: Clone> GlobalMenu<A> {
             .map_err(|e| e.to_string())?;
         let conn = ready_rx.recv().map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
         Ok(GlobalMenu { conn, shared, rx, table: vec![], reg: None, status: MenuStatus::Pending, seen })
+    }
+
+    /// Giữ tên D-Bus cố định cho menu, để nơi khác đọc nó mà không cần cửa sổ
+    /// (`name`, [`MENU_PATH`]). `Ok(false)`: tiến trình khác đang giữ tên đó.
+    pub fn own_name(&self, name: &str) -> Result<bool, String> {
+        use zbus::fdo::{RequestNameFlags, RequestNameReply};
+        let name = zbus::names::WellKnownName::try_from(name).map_err(|e| e.to_string())?;
+        match zbus::block_on(self.conn.request_name_with_flags(name, RequestNameFlags::DoNotQueue.into())) {
+            Ok(r) => Ok(matches!(r, RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner)),
+            Err(zbus::Error::NameTaken) => Ok(false),
+            Err(e) => Err(e.to_string()),
+        }
     }
 
     /// Gắn menu vào cửa sổ. Gọi được mỗi khung hình; chỉ chạy lần đầu.
