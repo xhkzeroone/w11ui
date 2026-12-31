@@ -803,6 +803,8 @@ pub enum DriveKind {
     Iphone,
     /// Điện thoại Android cắm cáp (MTP): camera đục lỗ, màn xanh lá
     Android,
+    /// Ổ mạng (smb, sftp, nfs…): ổ đĩa có dây mạng bên dưới
+    Network,
 }
 
 /// Tô `shape` (một hình tô đặc, không viền) bằng gradient tuyến tính: màu `a` ở `from`, `b` ở `to`.
@@ -911,6 +913,16 @@ pub fn paint_drive(p: &Painter, rect: Rect, kind: DriveKind) {
                 p.rect_filled(Rect::from_center_size(m.p(0.5, 0.86), vec2(m.s(0.18), m.s(0.025))), CornerRadius::same(255), Color32::from_white_alpha(170));
             }
             p.rect_stroke(body, cr(0.14), Stroke::new(thin, rgb(0x2A, 0x30, 0x37)), egui::StrokeKind::Inside);
+        }
+        DriveKind::Network => {
+            // ổ đĩa đẩy lên trên, dưới là dây mạng: cuống, thanh ngang, nút nối
+            paint_drive(p, rect.translate(vec2(0.0, -m.s(0.18))), DriveKind::Disk);
+            let cable = rgb(0x3E, 0x8E, 0xDE);
+            let w = m.s(0.06).max(1.2);
+            p.line_segment([m.p(0.5, 0.62), m.p(0.5, 0.86)], Stroke::new(w, cable));
+            p.line_segment([m.p(0.14, 0.86), m.p(0.86, 0.86)], Stroke::new(w, cable));
+            let node = Rect::from_center_size(m.p(0.5, 0.86), vec2(m.s(0.20), m.s(0.14)));
+            grad_rect(p, node, cr(0.03), rgb(0x5C, 0xBA, 0xFF), rgb(0x0E, 0x62, 0xC6));
         }
     }
 }
