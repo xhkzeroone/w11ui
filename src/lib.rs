@@ -20,11 +20,13 @@
 //! - [`textinput`]: bộ gõ qua text-input-v3 có surrounding text (Wayland).
 //! - [`json`]: tài liệu JSON có vị trí (JSONC, JSON5, JSON Lines), đường dẫn, định dạng, tô màu,
 //!   so sánh theo cấu trúc và cây thu / mở ảo hoá.
-//! - [`instance`]: lần chạy sau gửi file vào cửa sổ đang mở (Unix socket).
+//! - [`instance`]: lần chạy sau gửi file vào cửa sổ đang mở (Unix socket), đưa cửa sổ đó lên.
+//! - [`activation`]: đưa cửa sổ lên trước trên Wayland (xdg-activation token).
 //! - [`i18n`]: chọn ngôn ngữ (dựa trên `rust-i18n`, dùng chung locale với app).
 
 rust_i18n::i18n!("locales", fallback = "en");
 
+pub mod activation;
 pub mod appmenu;
 pub mod button;
 pub mod check;

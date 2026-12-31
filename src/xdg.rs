@@ -553,17 +553,44 @@ pub fn show_in_folder(p: &Path) {
         });
         if !shown {
             if let Some(dir) = p.parent() {
-                let _ = Command::new("xdg-open")
-                    .arg(dir)
-                    .stdin(std::process::Stdio::null())
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null())
-                    .process_group(0)
-                    .spawn()
-                    .map(|mut c| c.wait());
+                let _ = open_detached(dir);
             }
         }
     });
+}
+
+/// Mở `target` (file, thư mục, URL) bằng app mặc định, tách khỏi app này, kèm activation token
+/// mới ([`crate::activation::token`]) để cửa sổ của app đó được đưa lên trước, kể cả khi nó chỉ
+/// thêm một tab vào cửa sổ đang mở.
+///
+/// File / thư mục cục bộ: chạy thẳng app mặc định ([`launch`]), vì `xdg-open` trên Plasma đi
+/// qua `kde-open` (KIO), làm rơi mất token. Còn lại (URL, không có app mặc định): `xdg-open`;
+/// không có token thì bỏ token cũ app này thừa hưởng lúc được mở (đã dùng rồi).
+pub fn open_detached(target: impl AsRef<std::ffi::OsStr>) -> io::Result<()> {
+    let target = target.as_ref();
+    let path = Path::new(target);
+    if path.is_absolute() && path.exists() {
+        let db = AppDb::load();
+        if let Some(app) = db.default_for(&mime_of(path)) {
+            return launch(app, &[path.to_path_buf()]);
+        }
+    }
+    let mut cmd = Command::new("xdg-open");
+    cmd.arg(target)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .process_group(0);
+    match crate::activation::token() {
+        Some(t) => cmd.env("XDG_ACTIVATION_TOKEN", &t).env("DESKTOP_STARTUP_ID", &t),
+        None => cmd.env_remove("XDG_ACTIVATION_TOKEN").env_remove("DESKTOP_STARTUP_ID"),
+    };
+    let child = cmd.spawn()?;
+    let _ = std::thread::Builder::new().name("w11ui-reap".into()).spawn(move || {
+        let mut child = child;
+        let _ = child.wait();
+    });
+    Ok(())
 }
 
 pub fn file_uri(p: &Path) -> String {
@@ -650,9 +677,11 @@ fn expand(app: &DesktopApp, files: &[PathBuf]) -> Vec<Vec<String>> {
         .collect()
 }
 
-/// Mở các file bằng ứng dụng (tách khỏi tiến trình hiện tại).
+/// Mở các file bằng ứng dụng (tách khỏi tiến trình hiện tại). Kèm activation token
+/// ([`crate::activation::token`]) để cửa sổ của app đó, mới hay đang mở, được đưa lên trước.
 pub fn launch(app: &DesktopApp, files: &[PathBuf]) -> io::Result<()> {
     for argv in expand(app, files) {
+        let token = crate::activation::token();
         let Some((prog, rest)) = argv.split_first() else { continue };
         let mut cmd = if app.terminal {
             let mut c = Command::new("konsole");
@@ -666,6 +695,10 @@ pub fn launch(app: &DesktopApp, files: &[PathBuf]) -> io::Result<()> {
         if let Some(dir) = files.first().and_then(|f| f.parent()) {
             cmd.current_dir(dir);
         }
+        match &token {
+            Some(t) => cmd.env("XDG_ACTIVATION_TOKEN", t).env("DESKTOP_STARTUP_ID", t),
+            None => cmd.env_remove("XDG_ACTIVATION_TOKEN").env_remove("DESKTOP_STARTUP_ID"),
+        };
         reap(cmd.process_group(0).spawn()?);
     }
     Ok(())

@@ -20,6 +20,9 @@ Mỗi app đi hết danh sách, đánh dấu từng dòng. Bố cục riêng ch�
 - [ ] Flyout của tab (ô tìm…) không tự đóng khi đổi tab hay bấm vào nội dung; chỉ Esc, × hoặc nút đã mở nó.
 - [ ] Tìm trong nội dung (Ctrl+F) là **FindBox** nổi ở góc trên phải như Notepad (`w11ui::findbox`), không phải thanh ngang hết cửa sổ; số kết quả ở cuối ô, tuỳ chọn là nút bật/tắt hiện ngay trên hộp (không giấu vào menu ⋯), "Không thấy" là dòng nhỏ dưới hộp ([FindBox](components/FindBox/README.md)).
 
+## Mở app và file
+- [ ] Theo [Mở app và mở file](5-open.md): file thành tab ở cửa sổ dùng gần nhất và cửa sổ đó **lên trước** (cả khi thu nhỏ); không có token thì mở cửa sổ mới. Mở file bằng `xdg::open_detached` / `xdg::launch`, không `xdg-open`; nhận bằng `Instance::poll_raise`.
+
 ## Control
 - [ ] Hộp thoại: `chrome::dialog_window` + `chrome::dialog_body(ui, nội dung, nút)` (nút bám đáy phải, cách đáy/phải 16). Không `egui::Modal` trong cửa sổ. **Khung tự vẽ, không dùng khung hệ thống** (từ 2026-12-28): thanh trên 40 chỉ có nút Đóng, không chữ tiêu đề; viền 1 px; kéo thanh để dời, kéo cạnh để đổi cỡ. Cửa sổ riêng như wfiledialog: `simple_title_bar` (chữ tiêu đề thay tab, đủ nút) + `window_frame`.
 - [ ] Nút có chữ: `w11ui::button::{accent, standard, danger, subtle}`; hàng nút hộp thoại `.dialog()` (≥ 96), nút chính bên trái nút Huỷ, một nút accent mỗi vùng.

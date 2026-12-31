@@ -21,7 +21,8 @@ Windows 11 style UI toolkit for egui/eframe apps on Linux (KDE Plasma first, Way
 - `filedialog`: Windows 11 style Open / Save / Select Folder dialog (used by the `wfiledialog` portal). Remembers the last folder per app and the view options; right-click a folder to pin it to Quick access (shared with fexplorer).
 - `foreign`: parent/child windows across apps (xdg-foreign export and import, Wayland).
 - `textinput`: input methods over text-input-v3 with surrounding text.
-- `instance`: a later run hands its files to the window already open (Unix socket).
+- `instance`: a later run hands its files to the window already open (Unix socket) and brings that window to the front; see [Opening apps and files](docs/design/5-open.md).
+- `activation`: bring a window to the front on Wayland (xdg-activation tokens); `xdg::launch` and `xdg::open_detached` pass a fresh token to the app they start.
 - `i18n`: language selection on top of `rust-i18n`.
 
 Used by [fexplorer](https://github.com/xhkzeroone/fexplorer) (File Explorer) and

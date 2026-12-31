@@ -123,5 +123,6 @@ Hover, nhấn, chọn: **đổi ngay** (`duration-state 0ms`). Chỉ còn: chuy�
 - [Icon](2-icons.md) và [icon app](2b-app-icons.md): lưới, nét, hai màu, cỡ quang học, cách vẽ icon mới.
 - [Khác biệt cần sửa](3-fixups.md): bảng từng chỗ các app lệch nhau và luật đã chọn.
 - [Mã](4-code.md): module `w11ui::tokens` (nay ở `src/tokens.rs`).
+- [Mở app và mở file](5-open.md): từ dock, menu Start, fexplorer, app khác: có cửa sổ rồi thì cửa sổ đó lên trước, file thành tab; không đưa lên được thì mở cửa sổ mới.
 - [Checklist](rules-checklist.md): mọi luật, để đi hết từng dòng khi áp cho một app.
 - [Components](components/): từng control (số đo, trạng thái, khoảng cách). Tokens máy đọc được: [`tokens.json`](tokens.json).
