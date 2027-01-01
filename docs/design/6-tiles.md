@@ -68,7 +68,7 @@ Giữa hai nhóm `space-32`. Tên nhóm 14 semibold, `text-secondary`, cách til
 
 ## Một tile
 
-- Bo `radius-lg` (8). Nền: `fill-control` (lớp trong mờ) trên nền phủ của Start screen (gần đặc; trong hơn khi bật blur). Có `accent` thì pha thêm accent ở alpha 20 % (tối) / 14 % (sáng). Viền 1 px `stroke-hairline`.
+- Bo `radius-lg` (8). Nền: `fill-control` (lớp trong mờ) trên nền phủ của Start screen (gần đặc; trong hơn khi bật blur). Start screen nằm trên ảnh thì tile có thêm một lớp nền như nền phủ màu (alpha ~67 %) dưới `fill-control`, để chữ trên tile không đè lên ảnh. Có `accent` thì pha thêm accent ở alpha 20 % (tối) / 14 % (sáng). Viền 1 px `stroke-hairline`.
 - Rê chuột: nền lên `fill-control-hover`, viền `stroke-control-hover`. Nhấn: thu về 97 % quanh tâm. Không có hiệu ứng nghiêng 3D.
 - **ĐỀ XUẤT** Focus bàn phím: vòng focus chuẩn, mũi tên đi giữa các tile theo lưới, Enter mở. (Hiện có: gõ là tìm, Enter mở kết quả đầu, Esc lùi từng bước: bỏ đổi tên → xoá chữ tìm → về trang tile → đóng.)
 - Tên app ở góc dưới trái, 12 regular, lề `space-8`, trên cỡ medium trở lên; small chỉ có icon. Tên một dòng, cắt bằng `…`.
@@ -78,6 +78,30 @@ Giữa hai nhóm `space-32`. Tên nhóm 14 semibold, `text-secondary`, cách til
 - Frame chữ (`text`, `big-text`, `list`, nửa sau của `peek`) có tên app (`text-secondary`) ở góc dưới trái và icon app 16 ở góc dưới phải, để vẫn nhận ra tile của app nào. `big-text` cỡ wide: số to bên trái, chữ bên phải; cỡ khác: chữ dưới số.
 - `image`: `title` (không có thì tên app) trắng trên dải tối. Ảnh không đọc được thì vẽ như frame chữ.
 - Ảnh phủ kín (cắt, không méo), bo cùng góc với tile.
+
+## Nền của Start screen
+
+Cài đặt dock → Start → Nền: **Màu** (mặc định: lớp phủ gần đặc, trong hơn khi bật blur) · **Hình nền** (hình nền desktop
+đang dùng: Plasma `plasma-org.kde.plasma.desktop-appletsrc`, màn hình đầu trước; GNOME `gsettings`; gói hình nền thì
+lấy ảnh lớn nhất, `images_dark` khi tối) · **Ảnh** (tự chọn qua hộp thoại Mở).
+
+- Ảnh phủ kín màn hình (cắt, không méo), dưới một lớp phủ mỏng: đen alpha 110 (tối) / trắng alpha 120 (sáng), để chữ
+  `text-primary` / `text-secondary` đọc được. Không blur ảnh.
+- Tìm lại ảnh mỗi lần mở Start (hình nền có thể vừa đổi, vd. WSlides). Ảnh chưa nạp xong hoặc không đọc được: nền màu.
+
+## Trang Ứng dụng
+
+Như Windows 8.1: "Mọi ứng dụng ↓" ở góc dưới trái mở trang **Ứng dụng**, trượt lên từ dưới 48 điểm và hiện dần trong 250 ms (về: trượt xuống);
+"Start ↑" ở cùng chỗ để về. Tiêu đề lớn đổi thành "Ứng dụng".
+
+- Nhóm "Mới cài đặt" (nếu có), rồi `#`, rồi A–Z (chữ đầu của tên đã bỏ dấu). Chữ đầu nhóm 20 semibold.
+- Mỗi nhóm là các **cột** mục xếp từ trên xuống, đủ hàng theo chiều cao màn hình; các nhóm xếp ngang và cuộn ngang
+  như trang tile (bánh xe dọc cũng cuộn ngang, thanh cuộn mảnh ở đáy).
+- Một mục 232 × 48: icon 32 trên khung như dock, tên 14 (tối đa 2 dòng) bên phải. Rê chuột: `subtle-hover`, bo
+  `radius-md`. App mới cài: chấm accent ở góc icon (trừ trong nhóm "Mới cài đặt"). Chuột phải: Mở, ghim / bỏ ghim Start, dock.
+- **Thu nhỏ**: bấm chữ đầu một nhóm → lưới `#`, A–Z (ô 88, tối đa 7 cột) giữa màn hình; chữ có app bấm được (nhảy tới
+  nhóm đó), chữ không có app `text-disabled`. Bấm ra ngoài lưới hoặc Esc: về danh sách.
+- Gõ là tìm, như trang tile.
 
 ## Lật frame
 
