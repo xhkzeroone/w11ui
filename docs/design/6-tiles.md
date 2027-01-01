@@ -68,7 +68,7 @@ Giữa hai nhóm `space-32`. Tên nhóm 14 semibold, `text-secondary`, cách til
 
 ## Một tile
 
-- Bo `radius-lg` (8). Nền: `fill-control` (lớp trong mờ) trên nền phủ của Start screen (gần đặc; trong hơn khi bật blur). Start screen nằm trên ảnh thì tile là **kính**: phần ảnh nền nằm sau tile, đã làm mờ (bản 320 px, sigma 5 ≈ 30 điểm trên màn 1920) và qua cùng lớp phủ với ảnh nền; kiểu Acrylic của dock thì thêm lớp màu theme (alpha 90) và lớp control trong mờ (trắng alpha 10 → 22 khi rê chuột; sáng: 70 → 120) thay `fill-control` đặc; kiểu Glass thì lớp kính lỏng (`glass::shape`, ánh loang, viền sáng, vầng sáng theo con trỏ), không viền hairline; tối: lớp phủ trên ảnh mờ nhẹ hơn (đen alpha 95) và tint 0.32, để kính sáng hơn nền sau nó một chút (hai lớp tối chồng nhau làm tile tối quá); sáng: tint 0.45. Bản mờ chưa làm xong: nền màu đục hơn. Có `accent` thì pha thêm accent ở alpha 20 % (tối) / 14 % (sáng). Viền 1 px `stroke-hairline`.
+- Bo `radius-lg` (8). Nền: `fill-control` (lớp trong mờ) trên nền phủ của Start screen (gần đặc; trong hơn khi bật blur). Start screen nằm trên ảnh thì tile là **kính**: phần ảnh nền nằm sau tile, đã làm mờ (bản 320 px, sigma 5 ≈ 30 điểm trên màn 1920) và qua cùng lớp phủ với ảnh nền; kiểu Acrylic của dock thì thêm lớp màu theme (alpha 90) và lớp control trong mờ (trắng alpha 10 → 40 khi rê chuột; sáng: 70 → 170) thay `fill-control` đặc; kiểu Glass thì lớp kính lỏng (`glass::shape`, ánh loang, viền sáng, vầng sáng theo con trỏ), không viền hairline; tối: lớp phủ trên ảnh mờ nhẹ hơn (đen alpha 95) và tint 0.32, để kính sáng hơn nền sau nó một chút (hai lớp tối chồng nhau làm tile tối quá); sáng: tint 0.45. Bản mờ chưa làm xong: nền màu đục hơn. Có `accent` thì pha thêm accent ở alpha 20 % (tối) / 14 % (sáng). Viền 1 px `stroke-hairline`.
 - Rê chuột: nền lên `fill-control-hover`, viền `stroke-control-hover`. Nhấn: thu về 97 % quanh tâm. Không có hiệu ứng nghiêng 3D.
 - **ĐỀ XUẤT** Focus bàn phím: vòng focus chuẩn, mũi tên đi giữa các tile theo lưới, Enter mở. (Hiện có: gõ là tìm, Enter mở kết quả đầu, Esc lùi từng bước: bỏ đổi tên → xoá chữ tìm → về trang tile → đóng.)
 - Tên app ở góc dưới trái, 12 regular, lề `space-8`, trên cỡ medium trở lên; small chỉ có icon. Tên một dòng, cắt bằng `…`.
@@ -97,8 +97,9 @@ Như Windows 8.1: "Mọi ứng dụng ↓" ở góc dưới trái mở trang **�
 - Nhóm "Mới cài đặt" (nếu có), rồi `#`, rồi A–Z (chữ đầu của tên đã bỏ dấu). Chữ đầu nhóm 20 semibold.
 - Mỗi nhóm là các **cột** mục xếp từ trên xuống, đủ hàng theo chiều cao màn hình; các nhóm xếp ngang và cuộn ngang
   như trang tile (bánh xe dọc cũng cuộn ngang, thanh cuộn mảnh ở đáy).
-- Một mục 232 × 48: icon 32 trên khung như dock, tên 14 (tối đa 2 dòng) bên phải. Rê chuột: `subtle-hover`, bo
-  `radius-md`. App mới cài: chấm accent ở góc icon (trừ trong nhóm "Mới cài đặt"). Chuột phải: Mở, ghim / bỏ ghim Start, dock.
+- Một mục 232 × 48: icon 32 trên khung như dock (trên ảnh nền: khung kính 40 như tile), tên 14 (tối đa 2 dòng) bên phải.
+  Rê chuột: `subtle-hover`, bo `radius-md`. Trên ảnh nền mọi nền rê chuột (tile kính lỏng, mục app, chữ đầu nhóm, ô chữ cái)
+  sáng hơn: trắng alpha 40 (tối) / 130 (sáng), nhấn 26 / 90; kính lỏng tối không thêm tint khi rê chuột. App mới cài: chấm accent ở góc icon (trừ trong nhóm "Mới cài đặt"). Chuột phải: Mở, ghim / bỏ ghim Start, dock.
 - **Thu nhỏ**: bấm chữ đầu một nhóm → lưới `#`, A–Z (ô 88, tối đa 7 cột) giữa màn hình; chữ có app bấm được (nhảy tới
   nhóm đó), chữ không có app `text-disabled`. Bấm ra ngoài lưới hoặc Esc: về danh sách.
 - Gõ là tìm, như trang tile.
