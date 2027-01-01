@@ -103,7 +103,6 @@ Như Windows 8.1: "Mọi ứng dụng ↓" ở góc dưới trái mở trang **�
 - **Thu nhỏ**: bấm chữ đầu một nhóm → lưới `#`, A–Z (ô 88, tối đa 7 cột) giữa màn hình; chữ có app bấm được (nhảy tới
   nhóm đó), chữ không có app `text-disabled`. Bấm ra ngoài lưới hoặc Esc: về danh sách.
 - Gõ là tìm, như trang tile.
-- Trên ảnh nền, "Mọi ứng dụng ↓" / "Start ↑" là một viên kính như tile (luôn hiện, sáng lên khi rê chuột), không phải chữ trơn: chữ trơn chìm vào ảnh.
 
 ## Lật frame
 
