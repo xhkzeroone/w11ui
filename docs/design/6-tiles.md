@@ -68,7 +68,7 @@ Giữa hai nhóm `space-32`. Tên nhóm 14 semibold, `text-secondary`, cách til
 
 ## Một tile
 
-- Bo `radius-lg` (8). Nền: `fill-control` (lớp trong mờ) trên nền phủ của Start screen (gần đặc; trong hơn khi bật blur). Start screen nằm trên ảnh thì tile có thêm một lớp nền như nền phủ màu (alpha ~67 %) dưới `fill-control`, để chữ trên tile không đè lên ảnh. Có `accent` thì pha thêm accent ở alpha 20 % (tối) / 14 % (sáng). Viền 1 px `stroke-hairline`.
+- Bo `radius-lg` (8). Nền: `fill-control` (lớp trong mờ) trên nền phủ của Start screen (gần đặc; trong hơn khi bật blur). Start screen nằm trên ảnh thì tile là **kính**: phần ảnh nền nằm sau tile, đã làm mờ (bản 320 px, sigma 5 ≈ 30 điểm trên màn 1920) và qua cùng lớp phủ với ảnh nền; kiểu Acrylic của dock thì thêm lớp màu theme (alpha 90) và lớp control trong mờ (trắng alpha 10 → 22 khi rê chuột; sáng: 70 → 120) thay `fill-control` đặc; kiểu Glass thì lớp kính lỏng (`glass::shape`, tint 0.45, ánh loang, viền sáng, vầng sáng theo con trỏ), không viền hairline. Bản mờ chưa làm xong: nền màu đục hơn. Có `accent` thì pha thêm accent ở alpha 20 % (tối) / 14 % (sáng). Viền 1 px `stroke-hairline`.
 - Rê chuột: nền lên `fill-control-hover`, viền `stroke-control-hover`. Nhấn: thu về 97 % quanh tâm. Không có hiệu ứng nghiêng 3D.
 - **ĐỀ XUẤT** Focus bàn phím: vòng focus chuẩn, mũi tên đi giữa các tile theo lưới, Enter mở. (Hiện có: gõ là tìm, Enter mở kết quả đầu, Esc lùi từng bước: bỏ đổi tên → xoá chữ tìm → về trang tile → đóng.)
 - Tên app ở góc dưới trái, 12 regular, lề `space-8`, trên cỡ medium trở lên; small chỉ có icon. Tên một dòng, cắt bằng `…`.
@@ -85,7 +85,7 @@ Cài đặt dock → Start → Nền: **Màu** (mặc định: lớp phủ gần
 đang dùng: Plasma `plasma-org.kde.plasma.desktop-appletsrc`, màn hình đầu trước; GNOME `gsettings`; gói hình nền thì
 lấy ảnh lớn nhất, `images_dark` khi tối) · **Ảnh** (tự chọn qua hộp thoại Mở).
 
-- Ảnh phủ kín màn hình (cắt, không méo), dưới một lớp phủ mỏng: đen alpha 110 (tối) / trắng alpha 120 (sáng), để chữ
+- Ảnh phủ kín màn hình (cắt, không méo), dưới một lớp phủ: đen alpha 140 (tối) / trắng alpha 150 (sáng), để chữ
   `text-primary` / `text-secondary` đọc được. Không blur ảnh.
 - Tìm lại ảnh mỗi lần mở Start (hình nền có thể vừa đổi, vd. WSlides). Ảnh chưa nạp xong hoặc không đọc được: nền màu.
 
