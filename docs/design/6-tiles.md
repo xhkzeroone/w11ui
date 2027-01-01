@@ -12,6 +12,8 @@ tile là một tấm glass bo góc như menu Start của Windows 11, không ph�
 | Dock | Vẽ theo mẫu, lật frame, hiện badge, bỏ nội dung hết hạn, chạy lệnh cập nhật. |
 
 App chưa ghi tile nào vẫn có **tile tĩnh**: icon và tên. App không cần biết dock có Start screen hay không.
+Nếu app đã mở file (có trong `recently-used.xbel`), dock tự làm tile **Gần đây**: frame icon, rồi frame `list`
+với tối đa 4 file mới nhất app đó mở (từ cỡ medium). Tile app tự ghi luôn thay tile Gần đây.
 
 ## File
 
@@ -46,7 +48,11 @@ X-W11-Tile=wweather --tile
 X-W11-Tile-Interval=1800
 ```
 
-Chu kỳ bị kẹp trong 5 phút – 24 giờ, mặc định 30 phút. Dock chỉ chạy lệnh của tile **đang ghim và đang bật live**, với `nice`, và ngắt nếu chạy quá 20 giây.
+Chu kỳ bị kẹp trong 5 phút – 24 giờ, mặc định 30 phút. Dock chỉ chạy lệnh của tile **đang ghim và đang bật live**
+(và chỉ khi Start đang ở kiểu toàn màn hình), với `nice -n 10`, không có stdin/stdout, và ngắt cả nhóm tiến trình
+nếu chạy quá 20 giây. Lần chạy kế tiếp tính từ lúc file tile được ghi lần cuối, nên dock khởi động lại không chạy lại
+mọi lệnh; chưa có file thì chạy ngay (mỗi app cách nhau 2 giây). Mã trường (`%f`, `%u`…) bị bỏ. Dock con trên
+màn hình khác chỉ đọc tile, không chạy lệnh.
 
 ## Lưới
 
@@ -66,8 +72,11 @@ Giữa hai nhóm `space-32`. Tên nhóm 14 semibold, `text-secondary`, cách til
 - Rê chuột: nền lên `fill-control-hover`, viền `stroke-control-hover`. Nhấn: thu về 97 % quanh tâm. Không có hiệu ứng nghiêng 3D.
 - **ĐỀ XUẤT** Focus bàn phím: vòng focus chuẩn, mũi tên đi giữa các tile theo lưới, Enter mở. (Hiện có: gõ là tìm, Enter mở kết quả đầu, Esc lùi từng bước: bỏ đổi tên → xoá chữ tìm → về trang tile → đóng.)
 - Tên app ở góc dưới trái, 12 regular, lề `space-8`, trên cỡ medium trở lên; small chỉ có icon. Tên một dòng, cắt bằng `…`.
-- Badge: viên tròn cao 16, nền accent, chữ `text-on-accent` 11 semibold, cách góc trên phải `space-4`.
-- Chữ trong frame: `title` 14 semibold, `lines` 12 regular `text-secondary`, `big` 40 light (`big-text`). Mọi chữ một dòng, cắt bằng `…`; chữ trên ảnh (`image`, `peek`) đặt trên dải tối dần ở đáy để luôn đọc được (≥ 4.5:1).
+- **Tile small không có frame live**: chỉ icon, và badge nếu có.
+- Badge: viên tròn cao 16, nền accent của tile (không có thì accent hệ thống), chữ `text-on-accent` 11 semibold, cách góc trên phải `space-4`; trên 99 thì `99+`. Dòng chữ đầu của frame chừa chỗ cho badge.
+- Chữ trong frame: `title` 14 semibold, `lines` 12 regular `text-secondary` (`list`: `text-primary`, cách nhau `space-4`), `big` 40 regular (`big-text`; chưa có font light). Mọi chữ một dòng, cắt bằng `…`; dòng không vừa chiều cao thì bỏ. Chữ trên ảnh (`image`, `peek`) đặt trên dải tối dần ở đáy để luôn đọc được (≥ 4.5:1).
+- Frame chữ (`text`, `big-text`, `list`, nửa sau của `peek`) có tên app (`text-secondary`) ở góc dưới trái và icon app 16 ở góc dưới phải, để vẫn nhận ra tile của app nào. `big-text` cỡ wide: số to bên trái, chữ bên phải; cỡ khác: chữ dưới số.
+- `image`: `title` (không có thì tên app) trắng trên dải tối. Ảnh không đọc được thì vẽ như frame chữ.
 - Ảnh phủ kín (cắt, không méo), bo cùng góc với tile.
 
 ## Lật frame
@@ -82,5 +91,6 @@ Chuyển động duy nhất của Start screen, là **nội dung đổi** chứ 
 
 ## Chuột phải
 
-Mở · Đổi cỡ → small / medium / wide / large · Tắt live tile (hoặc Bật) · Bỏ ghim khỏi Start · Mở vị trí file (nếu frame trỏ tới file).
+Mở · Đổi cỡ → small / medium / wide / large · Tắt live tile (hoặc Bật; chỉ hiện khi tile có nội dung live hoặc đang tắt) · Bỏ ghim khỏi Start.
+**ĐỀ XUẤT** Mở vị trí file (nếu frame trỏ tới file).
 Tắt live tile chỉ dừng hiện nội dung và dừng chạy lệnh cập nhật; file tile vẫn còn để bật lại là có ngay.
