@@ -6,6 +6,8 @@
 //! GIF và WebP động chỉ lấy khung hình đầu. SVG `file://` (icon theme…) cũng được dựng ở luồng nền,
 //! đúng cỡ cần vẽ: trình tải SVG của egui_extras dựng ngay trên luồng giao diện, cả trăm icon
 //! trong một khung hình làm app khựng. SVG nhúng (`bytes://`) và URI khác vẫn để egui_extras lo.
+//! SVG dựng với font hệ thống (chữ `<text>`; nạp một lần, chỉ khi có file cần) và thư mục của nó
+//! (ảnh nhúng theo đường dẫn tương đối); màu CSS `light-dark(…)` resvg chưa hiểu: xem [`svg_fix`].
 
 use egui::load::{ImageLoadResult, ImageLoader, ImagePoll, LoadError, SizeHint, SizedTexture, TextureLoadResult, TextureLoader, TexturePoll};
 use egui::{ColorImage, Context, TextureHandle, TextureOptions, Vec2};
@@ -86,11 +88,92 @@ fn bucket(hint: SizeHint, ppp: f32) -> u32 {
     b
 }
 
+/// Font hệ thống cho chữ trong SVG: nạp lần đầu có SVG chứa `<text` (icon theme thì không).
+/// Họ chung (`sans-serif`, `serif`, `monospace`…) lấy từ fontconfig như mọi app: fontdb mặc định
+/// gọi chúng là Arial, Times New Roman…, máy không có thì chữ biến mất.
+pub fn svg_fonts() -> Arc<resvg::usvg::fontdb::Database> {
+    static DB: std::sync::OnceLock<Arc<resvg::usvg::fontdb::Database>> = std::sync::OnceLock::new();
+    DB.get_or_init(|| {
+        let mut db = resvg::usvg::fontdb::Database::new();
+        db.load_system_fonts();
+        let has = |db: &resvg::usvg::fontdb::Database, name: &str| db.faces().any(|f| f.families.iter().any(|(n, _)| n == name));
+        for generic in ["sans-serif", "serif", "monospace", "cursive", "fantasy"] {
+            let Some(name) = fc_family(generic).filter(|n| has(&db, n)) else { continue };
+            match generic {
+                "sans-serif" => db.set_sans_serif_family(name),
+                "serif" => db.set_serif_family(name),
+                "monospace" => db.set_monospace_family(name),
+                "cursive" => db.set_cursive_family(name),
+                _ => db.set_fantasy_family(name),
+            }
+        }
+        Arc::new(db)
+    })
+    .clone()
+}
+
+/// Họ font fontconfig chọn cho `pattern` (`fc-match`).
+fn fc_family(pattern: &str) -> Option<String> {
+    let out = std::process::Command::new("fc-match").args(["-f", "%{family[0]}", pattern]).stderr(std::process::Stdio::null()).output().ok()?;
+    let s = String::from_utf8(out.stdout).ok()?.trim().to_string();
+    (out.status.success() && !s.is_empty()).then_some(s)
+}
+
+/// Tuỳ chọn dựng SVG `data` đọc từ `path`: thư mục của file cho ảnh nhúng tương đối, font hệ
+/// thống khi file có chữ (chữ không ghi font: họ `serif`, như trình duyệt).
+pub fn svg_options(path: &std::path::Path, data: &[u8]) -> resvg::usvg::Options<'static> {
+    let mut opt = resvg::usvg::Options { resources_dir: path.parent().map(|p| p.to_path_buf()), ..Default::default() };
+    if data.windows(5).any(|w| w == b"<text") {
+        opt.fontdb = svg_fonts();
+        opt.font_family = "serif".into();
+    }
+    opt
+}
+
+/// Đổi `light-dark(A, B)` (CSS Color 5, draw.io xuất cho nền và chữ) thành `A`: resvg chưa hiểu,
+/// bỏ cả thuộc tính, nền thành trong suốt và chữ tối nằm trên nền tối của app. SVG vẫn là tài
+/// liệu sáng như trình duyệt vẽ khi không có chế độ tối.
+pub fn svg_fix(data: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    const KEY: &[u8] = b"light-dark(";
+    if !data.windows(KEY.len()).any(|w| w == KEY) {
+        return std::borrow::Cow::Borrowed(data);
+    }
+    let mut out = Vec::with_capacity(data.len());
+    let mut i = 0;
+    while i < data.len() {
+        if data[i..].starts_with(KEY) {
+            // đối số đầu: tới dấu phẩy ở mức ngoặc 0; rồi bỏ tới ngoặc đóng khớp
+            let mut j = i + KEY.len();
+            let (mut depth, mut comma) = (0i32, None);
+            while j < data.len() {
+                match data[j] {
+                    b'(' => depth += 1,
+                    b')' if depth == 0 => break,
+                    b')' => depth -= 1,
+                    b',' if depth == 0 && comma.is_none() => comma = Some(j),
+                    _ => {}
+                }
+                j += 1;
+            }
+            if let (Some(c), true) = (comma, j < data.len()) {
+                out.extend_from_slice(data[i + KEY.len()..c].trim_ascii());
+                i = j + 1;
+                continue;
+            }
+        }
+        out.push(data[i]);
+        i += 1;
+    }
+    std::borrow::Cow::Owned(out)
+}
+
 fn decode(path: &str, side: u32) -> Result<Arc<ColorImage>, String> {
     if is_svg(path) {
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        let bytes = svg_fix(&bytes);
         let hint = SizeHint::Size { width: side, height: side, maintain_aspect_ratio: true };
-        return egui_extras::image::load_svg_bytes_with_size(&bytes, hint, &resvg::usvg::Options::default()).map(Arc::new);
+        let opt = svg_options(std::path::Path::new(path), &bytes);
+        return egui_extras::image::load_svg_bytes_with_size(&bytes, hint, &opt).map(Arc::new);
     }
     // Thumbnail nhỏ: dùng cache thumbnail chung của freedesktop (Dolphin, Gwenview… cũng dùng)
     let thumb_dir = thumb_dir(side);
@@ -441,5 +524,37 @@ impl TextureLoader for ScaledTextureLoader {
 
     fn byte_size(&self) -> usize {
         self.cache.lock().unwrap().1.values().map(|e| e.handle.byte_size()).sum()
+    }
+}
+
+#[cfg(test)]
+mod svg_tests {
+    use super::{decode, svg_fix};
+
+    /// Chữ `<text>` có mặt: đếm điểm ảnh màu chữ (cần font hệ thống, như trên máy người dùng).
+    #[test]
+    fn text_is_drawn() {
+        let dir = std::env::temp_dir().join(format!("w11ui-svg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut n = 0;
+        for (name, family) in [("sans.svg", "font-family=\"sans-serif\""), ("none.svg", "")] {
+            let p = dir.join(name);
+            let svg = format!(r##"<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100"><rect width="400" height="100" fill="#ffffff"/><text x="10" y="70" {family} font-size="60" fill="#ff0000">Xin chào</text></svg>"##);
+            std::fs::write(&p, svg).unwrap();
+            let img = decode(p.to_str().unwrap(), 400).unwrap();
+            let red = img.pixels().iter().filter(|c| c.r() > 200 && c.g() < 80 && c.b() < 80).count();
+            assert!(red > 500, "{name}: {red} red pixels");
+            n += 1;
+        }
+        assert_eq!(n, 2);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn light_dark_takes_the_light_colour() {
+        let s = br##"<rect style="fill: light-dark(rgb(248, 249, 250), rgb(22, 23, 24));" fill="light-dark(#fff, #000)"/>"##;
+        assert_eq!(&*svg_fix(s), br##"<rect style="fill: rgb(248, 249, 250);" fill="#fff"/>"##);
+        let plain = b"<rect fill=\"red\"/>";
+        assert!(matches!(svg_fix(plain), std::borrow::Cow::Borrowed(_)));
     }
 }

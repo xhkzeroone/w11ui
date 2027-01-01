@@ -15,8 +15,9 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 libc = "0.2.192"
 md5 = "0.7"
 png = "0.18"
-# cùng bản với egui_extras: dựng SVG ở luồng nền (imgload)
-resvg = { version = "0.50", default-features = false }
+# cùng bản với egui_extras: dựng SVG ở luồng nền (imgload); text + system-fonts: chữ `<text>`
+# trong SVG (không có thì chữ biến mất)
+resvg = { version = "0.50", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 raw-window-handle = "0.6"
 rust-i18n = "3"
 serde = { version = "1.0.230", features = ["derive"] }
