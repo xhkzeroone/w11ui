@@ -30,7 +30,7 @@ Kết quả: góc trên‑trái gần trắng, góc dưới‑phải ửng màu 
 Biểu tượng tô **chuyển màu dọc** (trên sáng, dưới tối) theo một công thức chung trong OKLCH; mỗi app chỉ chọn **sắc (hue)**:
 
 - trên `L 0.70`, dưới `L 0.53`, độ bão hoà `C 0.16` (cắt vào sRGB), chuyển màu trong ô 64–192;
-- **luật mắt cho vàng**: sắc 60–110 cộng `L +0.07` (vàng ở cùng L trông thành nâu).
+- **luật mắt cho vàng**: sắc 60–120 cộng `L +0.07` (vàng và vàng chanh ở cùng L trông thành nâu, ô liu).
 
 | App | Sắc | Biểu tượng trên → dưới | Quầng |
 |---|---|---|---|
@@ -41,12 +41,13 @@ Biểu tượng tô **chuyển màu dọc** (trên sáng, dưới tối) theo m�
 | WPhotos | 245 xanh dương | `#1899ec` → `#0068a5` | `#80c5ff` |
 | WMarkdown | 300 tím | `#a278e4` → `#7347af` | `#c9acff` |
 | WTerminal | 260 than chì (C 0.04) | `#8493ab` → `#56647a` | `#b3bfd2` |
+| WWeather | 115 vàng chanh | `#b2bf2f` → `#7e8900` | `#bbc93c` |
 
-Mã màu chính xác do `gen.py` tính; bảng để đối chiếu. App mới: chọn sắc cách các sắc trên ≥ 35° (vd. hồng 350).
+Mã màu chính xác do `gen.py` tính; bảng để đối chiếu. App mới: chọn sắc cách các sắc trên ≥ 35° (còn hồng 350, để dành cho WCalendar).
 
 ## 4. Biểu tượng
 
-- **Một** hình nói app làm gì: thư mục, nhánh git, `< → >`, trang có góc gấp, M↓, núi + mặt trời, `>_`.
+- **Một** hình nói app làm gì: thư mục, nhánh git, `< → >`, trang có góc gấp, M↓, núi + mặt trời, `>_`, mây trước mặt trời.
 - Nét **18** ở 256, **đầu tròn, góc tròn**; nút tròn bán kính 17; hình đặc bo 14.
 - **Hai tông** như icon giao diện: phần chính 100%, phần phụ (mặt sau thư mục, dòng chữ, mặt trời, mũi tên, con trỏ) **45%** cùng màu.
 - Chi tiết nhỏ nhất 12 ở 256. Không chữ (trừ ký hiệu M↓, `>_`), không bóng, không vật thứ hai đè lên.
