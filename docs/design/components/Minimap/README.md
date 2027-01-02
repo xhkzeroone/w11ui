@@ -10,4 +10,4 @@ Bản thu nhỏ cả văn bản, kiểu VS Code, ở mép phải vùng văn bả
 - Văn bản cao hơn minimap: minimap cuộn theo, khung đi từ đỉnh tới đáy minimap đúng tỉ lệ vị trí cuộn.
 - **Bấm** chỗ khác: đoạn đó ra giữa vùng xem, rồi kéo tiếp từ đó. **Kéo khung**: cuộn, khung giữ chỗ con trỏ đã nắm.
 - Chỉ vẽ các dòng trên màn hình (app chỉ cần đưa các dòng đó): văn bản hàng triệu dòng cũng nhẹ như văn bản ngắn.
-- Bật / tắt ở menu **View › Minimap**, mặc định bật, lưu trong cài đặt của app.
+- Bật / tắt ở menu **View › Minimap**, mặc định **tắt**, lưu trong cài đặt của app.
