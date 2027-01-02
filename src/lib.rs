@@ -47,6 +47,7 @@ pub mod imgload;
 pub mod instance;
 pub mod json;
 pub mod minimap;
+pub mod notify;
 pub mod style;
 pub mod sysconf;
 pub mod tabdrag;

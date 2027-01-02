@@ -20,6 +20,10 @@ Mỗi app đi hết danh sách, đánh dấu từng dòng. Bố cục riêng ch�
 - [ ] Flyout của tab (ô tìm…) không tự đóng khi đổi tab hay bấm vào nội dung; chỉ Esc, × hoặc nút đã mở nó.
 - [ ] Tìm trong nội dung (Ctrl+F) là **FindBox** nổi ở góc trên phải như Notepad (`w11ui::findbox`), không phải thanh ngang hết cửa sổ; số kết quả ở cuối ô, tuỳ chọn là nút bật/tắt hiện ngay trên hộp (không giấu vào menu ⋯), "Không thấy" là dòng nhỏ dưới hộp ([FindBox](components/FindBox/README.md)).
 
+## Việc chạy nền với dữ liệu
+- [ ] Việc thay đổi dữ liệu của người dùng (chép, di chuyển, xoá, giải nén, push, pull, commit…) **luôn cho thấy nó đang chạy và nó kết thúc ra sao**: quá 300 ms thì có cửa sổ tiến trình (việc gì, ở đâu, bao nhiêu phần trăm, đang làm tới đâu; đóng cửa sổ chỉ là ẩn), thanh trạng thái cũng hiện; xong, lỗi hay bị dừng đều gửi thông báo hệ thống (`w11ui::notify`, lỗi thì để đó tới khi người dùng đóng). Việc bấm liên tục (stage một file) chỉ báo khi lỗi.
+- [ ] Đang có việc như vậy thì **không đóng cửa sổ** (hộp thoại nói việc gì đang chạy), không đóng tab và không tách tab đang chứa nó. Dừng là dừng an toàn: không để lại tệp viết dở, không đụng tới bản gốc (như Ctrl+C của git).
+
 ## Mở app và file
 - [ ] Theo [Mở app và mở file](5-open.md): file thành tab ở cửa sổ dùng gần nhất và cửa sổ đó **lên trước** (cả khi thu nhỏ); không có token thì mở cửa sổ mới. Mở file bằng `xdg::open_detached` / `xdg::launch`, không `xdg-open`; nhận bằng `Instance::poll_raise`.
 
