@@ -38,7 +38,7 @@ Cửa sổ chính tự vẽ khung (`with_decorations(false)`, `chrome::native_op
 | Menu trong cửa sổ | có khi Global Menu tắt | **không**: lệnh dùng nhiều nằm trên thanh tiêu đề, còn lại ở ⋯ / nút Cài đặt (bánh răng); Global Menu của Plasma vẫn xuất đủ; mọi lệnh giữ phím tắt |
 
 - App có tab: **không đặt menu, ô tìm kiếm hay nút lệnh trong title bar** ngoài dải tab và nút +. (Lệnh thuộc toolbar.)
-- App không tab: nút trên thanh tiêu đề như nút toolbar (cao 30, cách 2, nhóm cách 12 hoặc `tokens::vsep`). Thiếu chỗ (`chrome::title_bar_room` nhỏ hơn tổng bề rộng nút) thì nút bỏ chữ (`icons::text_button_compact(.., true)`), không bỏ nút.
+- App không tab: nút trên thanh tiêu đề như nút toolbar (cao 30, cách 2, nhóm cách 12 hoặc `tokens::vsep`). Nút cửa sổ ở bên phải: lệnh cuối cách chúng 4; nút cửa sổ dồn hết sang trái (kwinrc): lệnh cuối cách mép cửa sổ 12. Thiếu chỗ (`chrome::title_bar_room` nhỏ hơn tổng bề rộng nút) thì nút bỏ chữ (`icons::text_button_compact(.., true)`), không bỏ nút.
 - Chỉ có tiêu đề, không lệnh nào (hộp thoại, cửa sổ phụ): `simple_title_bar`.
 
 ### Nút cửa sổ

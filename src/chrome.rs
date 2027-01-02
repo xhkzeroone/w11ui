@@ -295,7 +295,10 @@ pub fn command_title_bar(
                 let rest = (ui.available_width() - deco.right_width()).max(0.0);
                 ui.allocate_ui_with_layout(vec2(rest, BAR_HEIGHT), egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = crate::tokens::SPACE_2;
-                    ui.add_space(crate::tokens::SPACE_4);
+                    // 4 before the window buttons; with none on the right (all on the left), 12
+                    // from the window's edge, as a toolbar
+                    let edge = if deco.right.is_empty() { crate::tokens::SPACE_12 - crate::tokens::SPACE_2 } else { crate::tokens::SPACE_4 };
+                    ui.add_space(edge);
                     trailing(ui);
                     let drag_w = ui.available_width();
                     if drag_w > 0.0 {
