@@ -8,6 +8,7 @@ repository = "https://github.com/xhkzeroone/w11ui"
 readme = "README.md"
 
 [dependencies]
+memchr = "2"
 eframe = "0.38.1"
 egui = "0.38.1"
 egui_extras = { version = "0.38.1", features = ["file", "svg"] }

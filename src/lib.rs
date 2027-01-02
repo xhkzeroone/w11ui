@@ -20,6 +20,7 @@
 //! - [`textinput`]: bộ gõ qua text-input-v3 có surrounding text (Wayland).
 //! - [`json`]: tài liệu JSON có vị trí (JSONC, JSON5, JSON Lines), đường dẫn, định dạng, tô màu,
 //!   so sánh theo cấu trúc và cây thu / mở ảo hoá.
+//! - [`minimap`]: bản thu nhỏ cả văn bản bên thanh cuộn (kiểu VS Code), bấm / kéo để cuộn.
 //! - [`instance`]: lần chạy sau gửi file vào cửa sổ đang mở (Unix socket), đưa cửa sổ đó lên.
 //! - [`tile`]: live tile: app ghi nội dung tile (JSON theo mẫu), Start screen của wdock vẽ.
 //! - [`activation`]: đưa cửa sổ lên trước trên Wayland (xdg-activation token).
@@ -45,6 +46,7 @@ pub mod icons;
 pub mod imgload;
 pub mod instance;
 pub mod json;
+pub mod minimap;
 pub mod style;
 pub mod sysconf;
 pub mod tabdrag;
