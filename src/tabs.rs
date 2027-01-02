@@ -64,8 +64,8 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
 /// Bề rộng của [`plus_menu_button`].
 pub const PLUS_MENU_W: f32 = 32.0;
 
-/// Như [`tab_strip_ex`], thêm một nút của app ngay sau nút + (vd. ▾ chọn hồ sơ của terminal,
-/// như Windows Terminal): `w` = bề rộng của nó (đã trừ khỏi chỗ cho tab), `f` vẽ nó.
+/// Như [`tab_strip_ex`], thêm một nút của app ở cuối dải tab, sau nút + và nút xem tất cả tab
+/// (vd. ▾ chọn hồ sơ của terminal): `w` = bề rộng của nó (đã trừ khỏi chỗ cho tab), `f` vẽ nó.
 pub fn tab_strip_with(
     ui: &mut Ui,
     tabs: &[Tab<'_>],
@@ -78,7 +78,7 @@ pub fn tab_strip_with(
     strip(ui, tabs, active, min_drag, drop_x, Some((w, Box::new(f))))
 }
 
-/// Nút ▾ cạnh nút + (mở menu của app: `egui::Popup::menu(&resp)`): cao như nút +, vùng rê
+/// Nút ▾ ở cuối dải tab (mở menu của app: `egui::Popup::menu(&resp)`): cao như nút +, vùng rê
 /// 28 × 28 bo `radius-md`, icon 12; xám khi menu của nó đang mở.
 pub fn plus_menu_button(ui: &mut Ui) -> egui::Response {
     let (full, resp) = ui.allocate_exact_size(vec2(PLUS_MENU_W, chrome::BAR_HEIGHT), Sense::click());
@@ -91,9 +91,9 @@ pub fn plus_menu_button(ui: &mut Ui) -> egui::Response {
     resp
 }
 
-type AfterPlus<'a> = Option<(f32, Box<dyn FnOnce(&mut Ui) + 'a>)>;
+type AppButton<'a> = Option<(f32, Box<dyn FnOnce(&mut Ui) + 'a>)>;
 
-fn strip(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32, drop_x: Option<f32>, after_plus: AfterPlus<'_>) -> StripOut {
+fn strip(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32, drop_x: Option<f32>, app_button: AppButton<'_>) -> StripOut {
     use crate::tokens::{TAB_W_MAX, TAB_W_MIN, TAB_W_NARROW};
     let mut ev = vec![];
     let start = ui.cursor().min;
@@ -101,7 +101,7 @@ fn strip(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32, drop_x: Op
     let plus_w = 40.0;
     // nút "xem tất cả tab" cạnh nút +, khi có từ 2 tab
     let all_w = if tabs.len() >= 2 { plus_w } else { 0.0 };
-    let extra_w = after_plus.as_ref().map_or(0.0, |(w, _)| *w);
+    let extra_w = app_button.as_ref().map_or(0.0, |(w, _)| *w);
     let room = (ui.available_width() - chrome::controls_width() - min_drag - plus_w - all_w - extra_w).max(0.0);
     let widths = tab_widths(tabs.len(), active, room);
     let total: f32 = widths.iter().sum();
@@ -375,10 +375,6 @@ fn strip(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32, drop_x: Op
         ev.push(TabEvent::New);
     }
     let mut last = full;
-    if let Some((_, f)) = after_plus {
-        f(ui);
-        last = Rect::from_min_max(last.min, pos2(ui.cursor().min.x, last.max.y));
-    }
     let ctx = ui.ctx().clone();
     let overview_open = taboverview::is_open(&ctx);
     if all_w > 0.0 {
@@ -395,6 +391,10 @@ fn strip(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32, drop_x: Op
             taboverview::toggle(&ctx, active);
         }
         last = full;
+    }
+    if let Some((_, f)) = app_button {
+        f(ui);
+        last = Rect::from_min_max(last.min, pos2(ui.cursor().min.x, last.max.y));
     }
     if let Some(p) = pointer {
         leaving |= pressed && rects.iter().enumerate().any(|(i, r)| i != active && r.contains(p) && clip.contains(p));
