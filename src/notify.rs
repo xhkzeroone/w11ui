@@ -3,6 +3,7 @@
 //! front. Design: every job that changes the user's data says how it ended.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use zbus::zvariant::Value;
 
@@ -25,13 +26,30 @@ pub struct Note {
 
 /// Show `n` (on its own thread: the D-Bus calls never hold up the window).
 pub fn send(n: Note) {
-    let _ = std::thread::Builder::new()
+    PENDING.fetch_add(1, Ordering::SeqCst);
+    let sent = std::thread::Builder::new()
         .name("w11ui-notify".into())
         .spawn(move || {
             if let Err(e) = run(n) {
+                PENDING.fetch_sub(1, Ordering::SeqCst);
                 eprintln!("notification: {e}");
             }
         });
+    if sent.is_err() {
+        PENDING.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Notifications sent but not yet shown by the desktop.
+static PENDING: AtomicUsize = AtomicUsize::new(0);
+
+/// Before the process ends: wait (at most `max`) until the notifications sent are shown, so
+/// the last one (a job that just ended) is not lost.
+pub fn wait(max: std::time::Duration) {
+    let until = std::time::Instant::now() + max;
+    while PENDING.load(Ordering::SeqCst) > 0 && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
 
 fn run(n: Note) -> zbus::Result<()> {
@@ -59,6 +77,7 @@ fn run(n: Note) -> zbus::Result<()> {
             -1i32,
         ),
     )?;
+    PENDING.fetch_sub(1, Ordering::SeqCst);
     let (Some((_, act)), Some(signals)) = (n.action, signals) else {
         return Ok(());
     };
