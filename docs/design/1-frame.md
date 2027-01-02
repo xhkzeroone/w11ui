@@ -60,6 +60,8 @@ Cửa sổ chính tự vẽ khung (`with_decorations(false)`, `chrome::native_op
 - **Một hàng duy nhất** dưới title bar: menu (File, Edit, View…) ở đầu trái, lệnh của tài liệu sau đó, các toggle hiển thị (View/Edit/Split, ô Outline, pane thông tin) dồn phải.
 - Khi Plasma Global Menu đang hiện (`GlobalMenu::is_shown()`), bỏ menu trong cửa sổ; hàng còn lại các nút.
 - Nút trong toolbar: nút nhẹ (subtle) cao 30 — nút icon 32 × 30, nút icon + chữ, nút segmented. Hai nút liền nhau cách **2**, hai nhóm cách **12** hoặc vạch dọc 1 px cao 16 với 6 mỗi bên.
+- Lệnh **dùng nhiều** đặt thẳng trên toolbar, không giấu trong nút ⋯ (⋯ chỉ còn lệnh ít dùng): nút icon + chữ `icons::text_button`, có ▾ khi nút mở một menu (`Popup::menu(&resp)`; lúc menu mở nút có nền `subtle_selected`). Ví dụ trình phát video: Mở ▾ sau menu; Phụ đề ▾, Âm thanh ▾, Tốc độ ▾ (chữ là tốc độ đang dùng), Chụp khung hình, rồi vạch ngăn và nút pane bên phải.
+- Hàng không đủ chỗ cho chữ thì `icons::text_button_compact(.., true)`: chỉ icon (+ ▾), chữ thành tooltip. Không bỏ nút, không cho nút tràn sang menu.
 - Hàng thứ hai (command bar) chỉ khi bố cục tham chiếu của app có (wgit theo OpenGit; hộp thoại tệp có hàng điều hướng + hàng lệnh như Explorer).
 
 ## Sidebar điều hướng — 240 px (160–400), `surface-window`

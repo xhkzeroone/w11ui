@@ -105,6 +105,14 @@ pub enum Icon {
     Tag,
     /// Ba cột tăng dần (kích thước)
     Size,
+    /// Màn hình có hai dòng chữ ở đáy (phụ đề)
+    Subtitles,
+    /// Đồng hồ đo có kim (tốc độ phát)
+    Speed,
+    /// Máy ảnh (chụp ảnh khung hình, chụp màn hình)
+    Camera,
+    /// Loa có sóng âm (âm thanh, rãnh âm thanh, âm lượng)
+    Speaker,
 }
 
 /// Ánh xạ toạ độ chuẩn hoá [0,1]² vào rect.
@@ -153,6 +161,39 @@ fn arc(m: &M, cx: f32, cy: f32, r: f32, a0: f32, a1: f32) -> Vec<Pos2> {
             m.p(cx + r * a.cos(), cy + r * a.sin())
         })
         .collect()
+}
+
+/// Phụ đề: khung màn hình (nét chính), hai dòng chữ ở đáy (`text`), dòng dưới ngắn hơn.
+fn subtitles(p: &Painter, m: &M, s: Stroke, text: Stroke) {
+    p.rect_stroke(m.r(0.06, 0.18, 0.94, 0.82), m.s(0.12), s, egui::StrokeKind::Middle);
+    for (a, b) in [((0.24, 0.5), (0.5, 0.5)), ((0.62, 0.5), (0.76, 0.5)), ((0.24, 0.66), (0.38, 0.66)), ((0.5, 0.66), (0.76, 0.66))] {
+        line(p, vec![m.p(a.0, a.1), m.p(b.0, b.1)], text);
+    }
+}
+
+/// Tốc độ: cung ba phần tư của đồng hồ đo (nét chính), kim và trục (`needle`).
+fn speed(p: &Painter, m: &M, s: Stroke, needle: Color32) {
+    use std::f32::consts::PI;
+    line(p, arc(m, 0.5, 0.58, 0.42, PI * 0.82, PI * 2.18), s);
+    let a = PI * 1.72;
+    line(p, vec![m.p(0.5, 0.58), m.p(0.5 + 0.3 * a.cos(), 0.58 + 0.3 * a.sin())], Stroke::new(s.width, needle));
+    p.circle_filled(m.p(0.5, 0.58), m.s(0.08), needle);
+}
+
+/// Máy ảnh: thân có bướu (nét chính), ống kính (`lens`).
+fn camera(p: &Painter, m: &M, s: Stroke, lens: Stroke) {
+    let body = [(0.06, 0.3), (0.3, 0.3), (0.38, 0.16), (0.62, 0.16), (0.7, 0.3), (0.94, 0.3), (0.94, 0.84), (0.06, 0.84), (0.06, 0.3)];
+    line(p, body.iter().map(|&(x, y)| m.p(x, y)).collect(), s);
+    p.circle_stroke(m.p(0.5, 0.56), m.s(0.17), lens);
+}
+
+/// Loa: thân loa (nét chính), hai sóng âm (`waves`).
+fn speaker(p: &Painter, m: &M, s: Stroke, waves: Stroke) {
+    let body = [(0.1, 0.36), (0.3, 0.36), (0.54, 0.14), (0.54, 0.86), (0.3, 0.64), (0.1, 0.64), (0.1, 0.36)];
+    line(p, body.iter().map(|&(x, y)| m.p(x, y)).collect(), s);
+    for r in [0.2, 0.38] {
+        line(p, arc(m, 0.54, 0.5, r, -0.8, 0.8), waves);
+    }
 }
 
 /// Khung vuông nét đứt: 4 góc và 4 gạch giữa cạnh.
@@ -496,6 +537,10 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 line(p, l, s);
             }
         }
+        Icon::Subtitles => subtitles(p, &m, s, s),
+        Icon::Speed => speed(p, &m, s, color),
+        Icon::Camera => camera(p, &m, s, s),
+        Icon::Speaker => speaker(p, &m, s, s),
         Icon::Pin => {
             // đinh ghim nghiêng 45°: mũ, thân, mũi kim
             line(p, vec![m.p(0.55, 0.12), m.p(0.88, 0.45)], s);
@@ -630,6 +675,10 @@ pub fn paint_color(p: &Painter, rect: Rect, icon: Icon, fg: Color32, dark: bool)
         Icon::Clock => clock(p, &m, s, sb),
         Icon::Tag => tag(p, &m, s, blue),
         Icon::Size => size_bars(p, &m, s, sb),
+        Icon::Subtitles => subtitles(p, &m, s, sb),
+        Icon::Speed => speed(p, &m, s, blue),
+        Icon::Camera => camera(p, &m, s, sb),
+        Icon::Speaker => speaker(p, &m, s, sb),
         Icon::Help => help(p, &m, sb, s),
         Icon::Extract => {
             let [boxl, zip, arrow] = extract_shape(&m);
@@ -1220,32 +1269,50 @@ pub fn subtle_fill(ui: &Ui, resp: &Response, on: bool) -> Option<egui::Color32> 
 
 /// Nút icon + chữ (thanh lệnh kiểu Win11), có thể kèm mũi tên thả xuống.
 /// Lề 8 hai bên, icon 16, icon → chữ 8, chữ → chevron 6, chevron 10.
+/// Lúc menu của nút đang mở (`Popup::menu(&resp)`), nút có nền `subtle_selected`.
 pub fn text_button(ui: &mut Ui, icon: Icon, text: &str, dropdown: bool) -> Response {
+    text_button_compact(ui, icon, text, dropdown, false)
+}
+
+/// Như [`text_button`]; `compact` (toolbar không đủ chỗ): chỉ icon (và chevron), chữ thành
+/// tooltip. Không có chevron thì nút gọn là nút icon 32 × 30 như [`button`].
+pub fn text_button_compact(ui: &mut Ui, icon: Icon, text: &str, dropdown: bool, compact: bool) -> Response {
     let font = egui::TextStyle::Button.resolve(ui.style());
-    let galley = ui.painter().layout_no_wrap(text.to_string(), font, ui.visuals().text_color());
-    let w = 8.0 + 16.0 + 8.0 + galley.size().x + if dropdown { 6.0 + 10.0 } else { 0.0 } + 8.0;
+    let galley = (!compact).then(|| ui.painter().layout_no_wrap(text.to_string(), font, ui.visuals().text_color()));
+    let w = match &galley {
+        Some(g) => 8.0 + 16.0 + 8.0 + g.size().x + if dropdown { 6.0 + 10.0 } else { 0.0 } + 8.0,
+        None if dropdown => 8.0 + 16.0 + 4.0 + 10.0 + 6.0,
+        None => crate::tokens::ICON_BUTTON_W,
+    };
     let (rect, resp) = ui.allocate_exact_size(vec2(w, crate::tokens::CONTROL_H), Sense::click());
     if ui.is_rect_visible(rect) {
-        if let Some(f) = subtle_fill(ui, &resp, false) {
+        let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
+        if let Some(f) = subtle_fill(ui, &resp, open) {
             ui.painter().rect_filled(rect, crate::tokens::RADIUS_MD, f);
         }
         if resp.has_focus() {
             crate::tokens::paint_focus(ui, rect, crate::tokens::RADIUS_MD);
         }
         let col = if ui.is_enabled() { ui.visuals().text_color() } else { ui.visuals().weak_text_color().gamma_multiply(0.6) };
-        let ir = Rect::from_center_size(pos2(rect.min.x + 16.0, rect.center().y), vec2(16.0, 16.0));
+        let ix = if galley.is_none() && !dropdown { rect.center().x } else { rect.min.x + 16.0 };
+        let ir = Rect::from_center_size(pos2(ix, rect.center().y), vec2(16.0, 16.0));
         if ui.is_enabled() {
             paint_color(ui.painter(), ir, icon, col, ui.visuals().dark_mode);
         } else {
             paint(ui.painter(), ir, icon, col);
         }
-        ui.painter().galley(pos2(ir.max.x + 8.0, rect.center().y - galley.size().y / 2.0), galley, col);
+        let mut x = ir.max.x + 4.0;
+        if let Some(g) = galley {
+            let gw = g.size().x;
+            ui.painter().galley(pos2(ir.max.x + 8.0, rect.center().y - g.size().y / 2.0), g, col);
+            x = ir.max.x + 8.0 + gw + 6.0;
+        }
         if dropdown {
-            let cr = Rect::from_center_size(pos2(rect.max.x - 8.0 - 5.0, rect.center().y), vec2(10.0, 10.0));
+            let cr = Rect::from_min_size(pos2(x, rect.center().y - 5.0), vec2(10.0, 10.0));
             paint(ui.painter(), cr, Icon::ChevronDown, col);
         }
     }
-    resp
+    if compact { resp.on_hover_text(text) } else { resp }
 }
 
 /// Dòng trong sidebar: icon màu + nhãn, toàn chiều rộng.
