@@ -274,7 +274,8 @@ pub fn command_title_bar(
         .show_separator_line(true)
         .exact_size(BAR_HEIGHT)
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
+            let w = ui.available_width();
+            ui.allocate_ui_with_layout(vec2(w, BAR_HEIGHT), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
                 let deco = decoration();
                 if !deco.left.is_empty() {
