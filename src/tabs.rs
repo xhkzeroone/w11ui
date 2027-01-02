@@ -4,6 +4,7 @@ use egui::{pos2, vec2, Color32, CornerRadius, Rect, Sense, Stroke, Ui};
 use rust_i18n::t;
 
 use crate::chrome;
+use crate::taboverview;
 use crate::icons::{self, FileKind, Icon};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -62,7 +63,9 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
     let start = ui.cursor().min;
     let h = chrome::BAR_HEIGHT;
     let plus_w = 40.0;
-    let room = (ui.available_width() - chrome::controls_width() - min_drag - plus_w).max(0.0);
+    // nút "xem tất cả tab" cạnh nút +, khi có từ 2 tab
+    let all_w = if tabs.len() >= 2 { plus_w } else { 0.0 };
+    let room = (ui.available_width() - chrome::controls_width() - min_drag - plus_w - all_w).max(0.0);
     let widths = tab_widths(tabs.len(), active, room);
     let total: f32 = widths.iter().sum();
     // Không vừa cả khi đã thu nhỏ: dải tab cuộn ngang, ‹ › ở hai đầu
@@ -205,38 +208,7 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
 
         let icon_x = if narrow { rect.center().x } else { rect.min.x + 18.0 };
         let ir = Rect::from_center_size(pos2(icon_x, rect.center().y), vec2(16.0, 16.0));
-        let mut text_x = rect.min.x + 12.0;
-        match &tab.icon {
-            TabIcon::None => {}
-            TabIcon::Folder => {
-                icons::folder(ui, ir);
-                text_x = ir.max.x + 8.0;
-            }
-            TabIcon::Place(icon) => {
-                icons::place(ui, ir, *icon);
-                text_x = ir.max.x + 8.0;
-            }
-            TabIcon::Drive(kind) => {
-                icons::paint_drive(painter, ir, *kind);
-                text_x = ir.max.x + 8.0;
-            }
-            TabIcon::Line(icon, c) => {
-                if !icons::paint_theme(ui, ir, icons::theme_names(*icon)) {
-                    match c {
-                        Some(c) => icons::paint(painter, ir, *icon, *c),
-                        None => {
-                            let fg = crate::tokens::colors(ui.visuals()).text_primary;
-                            icons::paint_color(painter, ir, *icon, fg, ui.visuals().dark_mode)
-                        }
-                    }
-                }
-                text_x = ir.max.x + 8.0;
-            }
-            TabIcon::File(k, ext) => {
-                icons::file(ui, ir, *k, ext);
-                text_x = ir.max.x + 8.0;
-            }
-        }
+        let text_x = if paint_icon(ui, ir, &tab.icon) { ir.max.x + 8.0 } else { rect.min.x + 12.0 };
         let col = if is_active { ui.visuals().strong_text_color() } else { ui.visuals().text_color() };
         let font = egui::TextStyle::Body.resolve(ui.style());
         if narrow {
@@ -359,11 +331,74 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
         ui.painter().rect_filled(rect, crate::tokens::RADIUS_MD, crate::tokens::colors(ui.visuals()).subtle_hover);
     }
     icons::paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(14.0, 14.0)), Icon::Plus, ui.visuals().text_color());
+    let pressed = ui.input(|i| i.pointer.primary_pressed());
+    // ấn xuống nút + hay một tab khác: sắp rời tab đang mở, chụp nó (cho lưới xem tất cả tab)
+    let mut leaving = pressed && resp.hovered();
     if resp.on_hover_text(t!("w11ui.new_tab").as_ref()).clicked() {
         ev.push(TabEvent::New);
     }
-    let rect = Rect::from_min_max(start, pos2(full.max.x, start.y + h));
+    let mut last = full;
+    let ctx = ui.ctx().clone();
+    let overview_open = taboverview::is_open(&ctx);
+    if all_w > 0.0 {
+        let (full, resp) = ui.allocate_exact_size(vec2(all_w, h), Sense::click());
+        let rect = Rect::from_center_size(pos2(full.center().x, full.center().y + 3.0), vec2(30.0, 28.0));
+        let c = crate::tokens::colors(ui.visuals());
+        if overview_open {
+            ui.painter().rect_filled(rect, crate::tokens::RADIUS_MD, c.subtle_selected);
+        } else if resp.hovered() {
+            ui.painter().rect_filled(rect, crate::tokens::RADIUS_MD, c.subtle_hover);
+        }
+        icons::paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(14.0, 14.0)), Icon::TabStack, ui.visuals().text_color());
+        if resp.on_hover_text(t!("w11ui.all_tabs").as_ref()).clicked() {
+            taboverview::toggle(&ctx, active);
+        }
+        last = full;
+    }
+    if let Some(p) = pointer {
+        leaving |= pressed && rects.iter().enumerate().any(|(i, r)| i != active && r.contains(p) && clip.contains(p));
+    }
+    // chọn tab, tab mới, tách tab: lưới đóng
+    if ev.iter().any(|e| matches!(e, TabEvent::Select(i) if *i != active) || matches!(e, TabEvent::New | TabEvent::DragOut(_))) {
+        taboverview::close(&ctx);
+    }
+    let screen = ctx.content_rect();
+    let content = Rect::from_min_max(pos2(screen.min.x, start.y + h), screen.max);
+    taboverview::update(&ctx, tabs, active, content, leaving, dragging.is_some());
+    ev.extend(taboverview::show(&ctx, tabs, active, content));
+    let rect = Rect::from_min_max(start, pos2(last.max.x, start.y + h));
     StripOut { events: ev, rect, insert_at }
+}
+
+/// Vẽ icon của tab vào `ir` (cỡ nào cũng được). `false` nếu tab không có icon.
+pub(crate) fn paint_icon(ui: &Ui, ir: Rect, icon: &TabIcon) -> bool {
+    match icon {
+        TabIcon::None => {}
+        TabIcon::Folder => {
+            icons::folder(ui, ir);
+        }
+        TabIcon::Place(icon) => {
+            icons::place(ui, ir, *icon);
+        }
+        TabIcon::Drive(kind) => {
+            icons::paint_drive(ui.painter(), ir, *kind);
+        }
+        TabIcon::Line(icon, c) => {
+            if !icons::paint_theme(ui, ir, icons::theme_names(*icon)) {
+                match c {
+                    Some(c) => icons::paint(ui.painter(), ir, *icon, *c),
+                    None => {
+                        let fg = crate::tokens::colors(ui.visuals()).text_primary;
+                        icons::paint_color(ui.painter(), ir, *icon, fg, ui.visuals().dark_mode)
+                    }
+                }
+            }
+        }
+        TabIcon::File(k, ext) => {
+            icons::file(ui, ir, *k, ext);
+        }
+    }
+    !matches!(icon, TabIcon::None)
 }
 
 /// Bề rộng nút cuộn ‹ › khi dải tab tràn; vùng rê 30 × 28 bo `radius-md`, như nút +.

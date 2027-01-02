@@ -51,6 +51,7 @@ pub mod notify;
 pub mod style;
 pub mod sysconf;
 pub mod tabdrag;
+pub mod taboverview;
 pub mod tabs;
 pub mod textinput;
 pub mod tile;

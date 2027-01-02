@@ -79,6 +79,8 @@ pub enum Icon {
     Check,
     /// Lưới 4 ô (Mở bằng ứng dụng)
     Apps,
+    /// Ba ô vuông lồng nhau, xếp chéo: xem tất cả tab.
+    TabStack,
     /// Tab mới
     NewTab,
     /// Mắt xích (sao chép đường dẫn)
@@ -452,6 +454,12 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             for (x, y) in [(0.12, 0.12), (0.56, 0.12), (0.12, 0.56), (0.56, 0.56)] {
                 p.rect_stroke(m.r(x, y, x + 0.32, y + 0.32), m.s(0.06), s, egui::StrokeKind::Middle);
             }
+        }
+        Icon::TabStack => {
+            // ô trước vẽ đủ, hai ô sau chỉ phần lộ ra (trên, phải)
+            p.rect_stroke(m.r(0.08, 0.4, 0.6, 0.92), m.s(0.08), s, egui::StrokeKind::Middle);
+            line(p, vec![m.p(0.24, 0.4), m.p(0.24, 0.24), m.p(0.76, 0.24), m.p(0.76, 0.76), m.p(0.6, 0.76)], s);
+            line(p, vec![m.p(0.4, 0.24), m.p(0.4, 0.08), m.p(0.92, 0.08), m.p(0.92, 0.6), m.p(0.76, 0.6)], s);
         }
         Icon::NewTab => {
             p.rect_stroke(m.r(0.1, 0.18, 0.9, 0.84), m.s(0.1), s, egui::StrokeKind::Middle);

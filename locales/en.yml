@@ -15,6 +15,7 @@ w11ui:
   close: Close
   new_tab: New tab
   close_tab: Close tab
+  all_tabs: Show all tabs
   tabs_scroll_left: Scroll tabs left
   tabs_scroll_right: Scroll tabs right
   ct:
