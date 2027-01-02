@@ -4,7 +4,8 @@ Mỗi app đi hết danh sách, đánh dấu từng dòng. Bố cục riêng ch�
 
 ## Khoảng cách và khung
 - [ ] **Kiểu khung** (1-frame.md › Hai kiểu khung): app có tab → dải tab + toolbar có menu (menu ẩn khi Global Menu hiện); app **không tab** → `simple_title_bar` (chỉ tên) + `chrome::toolbar` (chỉ nút tính năng: ← / Mở ▾ trái; lệnh dùng nhiều, ⋯, nút pane phải), **không** `MenuBar` trong cửa sổ; lệnh ít dùng trong ⋯ hoặc bánh răng; vẫn xuất Global Menu đủ và giữ mọi phím tắt. Thiếu chỗ: `icons::text_button_compact(.., true)`.
-- [ ] Lệnh dùng nhiều nằm thẳng trên thanh (toolbar hoặc thanh tiêu đề có lệnh), không giấu trong ⋯; nút có chữ thì chữ **ngắn** (1–2 từ: "Tiếp", "Mở"), tên đủ ở tooltip và trong menu.
+- [ ] **Lệnh nào ở đâu** (1-frame.md): toolbar = cần trong hầu hết các lần mở app; ⋯ = thỉnh thoảng; Cài đặt = đặt một lần; chỗ riêng trong nội dung; chỉ menu + phím = lệnh cửa sổ, phím thuần. Menu / Global Menu có đủ mọi lệnh. Không lệnh nào ở hai chỗ nhìn thấy cùng lúc.
+- [ ] Lệnh dùng nhiều nằm thẳng trên thanh (toolbar hoặc thanh tiêu đề có lệnh), không giấu trong ⋯; nút có chữ thì chữ **ngắn** (1–3 từ: "Tiếp", "Mở", "Xem trên web"), tên đủ ở tooltip và trong menu.
 - [ ] Toolbar / menubar: `tokens::margin_bar()` (có thanh bên: 8 trái / 12 phải) hoặc `margin_bar_single()` (12 / 12), cao 36.
 - [ ] MenuBar vẽ sau cùng; phần dồn phải vẽ trước trong `right_to_left`.
 - [ ] Thanh trạng thái: **`w11ui::chrome::status_bar(ui, id, |ui| ..)`** cho mọi app (cao `STATUSBAR_H` **34** (vạch 1 + 4 + 24 + 4 + viền 1), `margin_status()`, nền `title_fill`, vạch trên, chữ nhỏ, nhóm cách 12 + `tokens::vsep`). Control trong thanh cao 24: nút icon `icons::status_button` (28 × 24, bo 4), nên nền hover / chọn cách mép trên dưới 4.

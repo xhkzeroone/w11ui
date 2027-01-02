@@ -29,6 +29,22 @@ App **không tab** (trình phát, app một trang): title bar chỉ có tên (t�
 └──────────┴───────────────────────────────────────┴───────────┘ ─┘
 ```
 
+## Hai kiểu khung: có tab và không tab
+
+Mỗi app chọn **một** kiểu, theo việc nó làm, và giữ nguyên cho mọi cửa sổ của nó. Cả hai luôn có hai hàng trên cùng (title bar 40 + toolbar 36): không gộp lệnh lên title bar (một hàng như header bar của GTK không phải Windows), không thêm hàng menu thứ ba.
+
+
+| | **App có tab** (notepad, wmarkdown, wterminal, fexplorer…) | **App không tab** (trình phát, app một trang: wvideo, wmusic, wcalendar…) |
+|---|---|---|
+| Title bar 40 | dải tab + nút +, vùng kéo, nút cửa sổ | `simple_title_bar`: chỉ tên (app, hoặc tệp đang mở - app), vùng kéo, nút cửa sổ |
+| Toolbar 36 | menu (File, Edit, View…) rồi lệnh, toggle dồn phải | `chrome::toolbar`: chỉ **nút tính năng** (← Quay lại, Mở ▾ bên trái; lệnh dùng nhiều, ⋯, nút pane bên phải) |
+| Menu trong cửa sổ | có khi Global Menu tắt | **không**: lệnh ít dùng ở ⋯ hoặc bánh răng Cài đặt (trên toolbar hoặc thanh bên); Global Menu của Plasma vẫn xuất đủ; mọi lệnh giữ phím tắt |
+
+- App có tab: **không đặt menu, ô tìm kiếm hay nút lệnh trong title bar** ngoài dải tab và nút +. (Lệnh thuộc toolbar.)
+- App không tab: lệnh không bao giờ lên title bar, nên tên tệp dài không đẩy nút nào đi.
+- Chọn **có tab** khi người dùng mở nhiều tài liệu cùng lúc trong một cửa sổ; **không tab** khi app là một nơi (thư viện, trình phát, lịch, thời tiết) hoặc chỉ mở một thứ mỗi lúc.
+- Chỉ có tiêu đề, không lệnh nào (hộp thoại, cửa sổ phụ): `simple_title_bar`.
+
 ## Viền và đổi kích thước
 
 - Viền **1 px** `stroke-divider` vẽ trong mép (`StrokeKind::Inside`), chỉ khi cửa sổ không phóng to / toàn màn hình (`chrome::window_frame`, gọi **cuối** `ui()`).
@@ -40,18 +56,6 @@ App **không tab** (trình phát, app một trang): title bar chỉ có tên (t�
 - Thứ tự từ trái: [nút cửa sổ bên trái + 8] · **6** · nội dung app (tab hoặc tiêu đề) · vùng kéo · nút cửa sổ bên phải.
 - **Vùng kéo**: kéo = di chuyển cửa sổ, đúp = phóng to/khôi phục, chuột phải = menu cửa sổ KWin (Alt+F3). Luôn chừa vùng kéo ≥ 48 px (`tab_strip(…, min_drag)`), kể cả khi nhiều tab.
 - Chữ tiêu đề `small` (12) cách mép trái 6 + 8.
-
-### Hai kiểu khung: có tab và không tab
-
-| | **App có tab** (notepad, wmarkdown, wterminal, fexplorer…) | **App không tab** (trình phát, app một trang: wvideo, wmusic, wcalendar…) |
-|---|---|---|
-| Title bar 40 | dải tab + nút +, vùng kéo, nút cửa sổ | `simple_title_bar`: chỉ tên (app, hoặc tệp đang mở - app), vùng kéo, nút cửa sổ |
-| Toolbar 36 | menu (File, Edit, View…) rồi lệnh, toggle dồn phải | `chrome::toolbar`: chỉ **nút tính năng** (← Quay lại, Mở ▾ bên trái; lệnh dùng nhiều, ⋯, nút pane bên phải) |
-| Menu trong cửa sổ | có khi Global Menu tắt | **không**: lệnh ít dùng ở ⋯ hoặc bánh răng Cài đặt (trên toolbar hoặc thanh bên); Global Menu của Plasma vẫn xuất đủ; mọi lệnh giữ phím tắt |
-
-- App có tab: **không đặt menu, ô tìm kiếm hay nút lệnh trong title bar** ngoài dải tab và nút +. (Lệnh thuộc toolbar.)
-- App không tab: lệnh không bao giờ lên title bar (tên tệp dài không đẩy nút đi). Thiếu chỗ trên toolbar (`ui.available_width()` nhỏ hơn tổng bề rộng nút) thì nút bỏ chữ (`icons::text_button_compact(.., true)`), không bỏ nút.
-- Chỉ có tiêu đề, không lệnh nào (hộp thoại, cửa sổ phụ): `simple_title_bar`.
 
 ### Nút cửa sổ
 
@@ -77,14 +81,38 @@ App **không tab** (trình phát, app một trang): title bar chỉ có tên (t�
 - **Trạng thái theo tab** (nguyên tắc 7): panel, pane, tool window, kiểu xem, sắp xếp, file ẩn, thanh trạng thái, word wrap, số dòng, zoom và ô tìm đang mở là của từng tab. Giá trị nằm trong struct tab của app, không nằm trong struct app hay `Settings`. Khi người dùng bật/tắt, giá trị mới được lưu vào `Settings` chỉ để làm mặc định cho tab tạo sau. Đổi tab thì không đóng flyout của tab cũ: quay lại là thấy nó vẫn mở.
 - Kéo tab: ngang để đổi chỗ; kéo xuống > 28 px hoặc ra ngoài cửa sổ để tách thành cửa sổ mới; bóng tab bay theo chuột (`radius-md`, viền accent 1 px). Tab từ cửa sổ khác bay tới: vạch chèn **3 px** accent.
 
-## Toolbar / menubar — 36 px, `surface-window`
+## Toolbar — 36 px, `surface-window`
 
-- Lề 8 trái (thẳng với thanh bên), 12 phải (thẳng với pane, xem mục **Khoảng cách**), 3 trên/dưới; vạch 1 px `stroke-divider` ở dưới (`show_separator_line(true)`).
-- **Một hàng duy nhất** dưới title bar: menu (File, Edit, View…) ở đầu trái, lệnh của tài liệu sau đó, các toggle hiển thị (View/Edit/Split, ô Outline, pane thông tin) dồn phải.
-- Khi Plasma Global Menu đang hiện (`GlobalMenu::is_shown()`), bỏ menu trong cửa sổ; hàng còn lại các nút.
-- Nút trong toolbar: nút nhẹ (subtle) cao 30 — nút icon 32 × 30, nút icon + chữ, nút segmented. Hai nút liền nhau cách **2**, hai nhóm cách **12** hoặc vạch dọc 1 px cao 16 với 6 mỗi bên.
-- Lệnh **dùng nhiều** đặt thẳng trên toolbar, không giấu trong nút ⋯ (⋯ chỉ còn lệnh ít dùng): nút icon + chữ `icons::text_button`, có ▾ khi nút mở một menu (`Popup::menu(&resp)`; lúc menu mở nút có nền `subtle_selected`). Ví dụ trình phát video: Mở ▾; Phụ đề ▾, Âm thanh ▾, Tốc độ ▾ (chữ là tốc độ đang dùng), Chụp khung hình, rồi vạch ngăn và nút pane.
+- Lề: có thanh bên 8 trái (thẳng với thanh bên) / 12 phải (thẳng với pane) — `tokens::margin_bar()`; không thanh bên 12 / 12 — `margin_bar_single()`; 3 trên/dưới; vạch 1 px `stroke-divider` ở dưới (`show_separator_line(true)`). Xem mục **Khoảng cách**.
+- **App có tab:** menu (File, Edit, View…) ở đầu trái, lệnh của tài liệu sau đó, các toggle hiển thị (View/Edit/Split, ô Outline, pane thông tin) dồn phải. Khi Plasma Global Menu đang hiện (`GlobalMenu::is_shown()`), bỏ menu; hàng còn lại các nút.
+- **App không tab:** `chrome::toolbar(ui, id, margin, trái, phải)`, không có menu dù Global Menu tắt. Trái: điều hướng (← Quay lại) rồi lệnh mở (Mở ▾). Phải: lệnh dùng nhiều, ⋯, vạch ngăn, nút pane (cuối cùng).
 - Hàng thứ hai (command bar) chỉ khi bố cục tham chiếu của app có (wgit theo OpenGit; hộp thoại tệp có hàng điều hướng + hàng lệnh như Explorer).
+
+### Lệnh nào ở đâu
+
+Mỗi lệnh có **một** chỗ để nhìn thấy (toolbar, ⋯, Cài đặt, hoặc chỗ riêng của nó trong nội dung). Menu (Global Menu, menu bar của app có tab) là **danh mục đầy đủ**: có mọi lệnh kèm phím tắt, kể cả lệnh đã có chỗ khác.
+
+| Chỗ | Lệnh | Phép thử | Ví dụ |
+|---|---|---|---|
+| **Toolbar** | việc chính của app; lệnh đổi trạng thái người dùng chỉnh **trong lúc** dùng; điều hướng; nút pane | người dùng cần nó **trong hầu hết các lần mở app** | Mở ▾, ← Quay lại, Hôm nay ‹ ›, Sự kiện mới, Tiếp, Làm mới; Phụ đề ▾, Âm thanh ▾, Tốc độ ▾, °C/°F, Luôn nằm trên; pane |
+| **⋯** (app không tab) / menu (app có tab) | lệnh **thỉnh thoảng** dùng; chọn nhanh khi app không có hộp Cài đặt; Giới thiệu | vài lần mở app mới cần một lần | Nhập, Lịch mới, Đăng ký URL, Đồng bộ phụ đề, Chương, Tỉ lệ khung hình, Vừa khung, Tuần bắt đầu |
+| **Cài đặt** (bánh răng ở thanh bên / toolbar, hoặc mục Cài đặt… trong ⋯) | tuỳ chọn đặt **một lần** rồi để đó | đổi xong không ai đổi lại trong cùng buổi | thư mục thư viện, ngôn ngữ, ReplayGain, giải mã phần cứng, tiếp tục từ chỗ dừng |
+| **Chỗ riêng trong nội dung** | lệnh gắn với một thứ trên màn hình | có một vật để bấm vào | phát / tạm dừng trên thanh điều khiển, menu chuột phải của một dòng, + trong thanh bên |
+| **Chỉ menu + phím tắt** | lệnh cửa sổ; lệnh bàn phím thuần; lệnh đã có chỗ riêng | không cần nút vì đã có ×, phím hoặc chỗ riêng | Cửa sổ mới, Đóng cửa sổ, Thoát, tua ±10 s, âm lượng ↑ ↓, Alt+1..4 |
+
+- Một lệnh **không** nằm ở hai chỗ nhìn thấy cùng lúc (toolbar và ⋯, toolbar và Cài đặt, thanh bên và ⋯). Hai ngoại lệ: **trang trống** có nút của việc đầu tiên (Mở tệp…, Thêm thư mục nhạc…) dù lệnh đó ở toolbar hay Cài đặt, vì lúc đó nội dung không có gì khác; **toàn màn hình** ẩn toolbar thì ⋯ của thanh điều khiển có thêm các lệnh của toolbar.
+- Toolbar tối đa khoảng **7 nút mỗi bên**; hơn nữa thì lệnh ít dùng nhất xuống ⋯ trước, không dồn thêm hàng.
+- Cân nhắc lại khi một lệnh trong ⋯ được dùng trong hầu hết các lần mở app: đưa nó lên toolbar.
+
+### Nút lệnh trên toolbar
+
+- Nút nhẹ (subtle) cao 30: nút icon 32 × 30 (`icons::button`), nút icon + chữ (`icons::text_button`), nút segmented. Hai nút liền nhau cách **2**, hai nhóm cách **12** hoặc vạch dọc 1 × 16 (`tokens::vsep`) với 6 mỗi bên.
+- Lệnh **dùng nhiều** nằm thẳng trên toolbar, không giấu trong ⋯. Ví dụ trình phát video: Mở ▾ · Phụ đề ▾ · Âm thanh ▾ · Tốc độ ▾ · Chụp khung hình · │ · pane.
+- **Chữ trên nút ngắn**: 1–3 từ ("Tiếp", "Mở", "Xem trên web"); tên đầy đủ nằm ở tooltip và ở mục menu. Nút chỉ icon luôn có tooltip `Tên (phím)`.
+- Nút có menu: thêm ▾ (`text_button(.., true)`, mở bằng `Popup::menu(&resp)`); lúc menu mở nút có nền `subtle_selected`. Nút của một giá trị (Tốc độ) ghi **giá trị đang dùng** ("Bình thường", "1.5×"), tên lệnh ở tooltip.
+- **Thiếu chỗ**: so `ui.available_width()` với tổng bề rộng nút; không đủ thì mọi nút có chữ thành nút gọn (`icons::text_button_compact(.., true)`: icon + ▾, chữ thành tooltip). Bỏ chữ, không bỏ nút.
+- **⋯** (`Icon::More`, tooltip "Thêm"): mọi mục menu **không** có trên toolbar, theo thứ tự menu, vạch ngăn giữa hai menu, bỏ Đóng cửa sổ và Thoát (nút × của cửa sổ). App có bánh răng Cài đặt (thanh bên, toolbar) thì lệnh cài đặt ở đó, không lặp trong ⋯. Giới thiệu luôn tới được: trong ⋯, hoặc nút trong Cài đặt.
+- Trình phát: ⋯ của việc phát (đồng bộ, chương, tỉ lệ, luôn nằm trên, cài đặt) ở **thanh điều khiển** dưới cùng như Media Player, vì toàn màn hình ẩn toolbar; lúc toàn màn hình ⋯ đó có thêm các lệnh của toolbar.
 
 ## Sidebar điều hướng — 240 px (160–400), `surface-window`
 
@@ -107,7 +135,7 @@ Theo fexplorer (nút Preview pane), wphotos (Thông tin), wmarkdown (Outline).
 - **Kiểu:** `icons::button`, 32 × 30, chỉ icon. Lúc pane mở thì nút ở trạng thái đang bật (nền `fill-subtle-selected`), lúc đóng thì là nút nhẹ.
 - **Icon:** `Icon::PreviewPane`. Dùng icon khác chỉ khi nội dung pane có icon riêng quen thuộc: `Info` cho thông tin, `ViewTree` cho Outline.
 - **Gợi ý:** `Tên pane (phím)`, ví dụ `Lệnh curl (Alt+P)`. Phím mặc định **Alt+P**, như Explorer.
-- **Menu:** có mục dạng check trong menu **Xem** cùng tên, cùng phím.
+- **Menu:** có mục dạng check trong menu **Xem** cùng tên, cùng phím (app không tab: trong Global Menu và phím tắt, không lặp trong ⋯).
 - **Pane:** `egui::Panel::right(...)`, trượt ra (`show_collapsible`), kéo được mép. Pane nhớ trạng thái mở. Cửa sổ quá hẹp thì pane tạm ẩn nhưng vẫn nhớ là đang bật. Chỉ người dùng đổi độ rộng: thân pane mở bằng `w11ui::chrome::contained(ui)`, nội dung không bao giờ đẩy pane rộng ra (xem checklist).
 - **Trong pane:** hàng tiêu đề cao 30 (`body-strong` + các nút dồn phải, nút × đóng ở cuối), thẳng hàng với hàng tiêu đề của pane bên cạnh.
 
