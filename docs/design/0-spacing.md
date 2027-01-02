@@ -13,6 +13,7 @@ Luật này áp cho **mọi** màn hình của mọi app: control cách viền b
 | Vùng | Trái | Phải | Trên / dưới | Token |
 |---|---|---|---|---|
 | Title bar (dải tab) | 6 | nút cửa sổ sát viền | — | — |
+| Thanh tiêu đề có lệnh (app không tab) | 6 | 4 trước nút cửa sổ; **12** khi nút cửa sổ đều ở trái | nút 30 giữa thanh 40 | `command_title_bar` |
 | Toolbar, menubar, command bar | **8** (= thanh bên) | **12** (= pane) | 3 | `inset-sidebar`, `inset-pane`, `inset-bar-y` |
 | Thanh bên điều hướng | 8 | 8 | 8 | `inset-sidebar` |
 | Pane nội dung (request, kết quả, thông tin, outline) | 12 | 12 | 12 (đầu pane có tiêu đề: 10) | `inset-pane` |

@@ -17,6 +17,16 @@ Cửa sổ chính tự vẽ khung (`with_decorations(false)`, `chrome::native_op
  viền 1px stroke-divider khi không phóng to; kéo cạnh 6 px để đổi kích thước
 ```
 
+App **không tab** (trình phát, app một trang): title bar và toolbar gộp thành một hàng, không menu trong cửa sổ:
+
+```
+┌──────────────────────────────────────────────────────────────┐ ─┐
+│ ← Tiêu đề  [Mở ▾]     vùng kéo     [Tốc độ ▾] [📷] │ [▯]  ─ □ ✕ │  │ thanh tiêu đề có lệnh 40   surface-title
+├──────────┬───────────────────────────────────────┬───────────┤ ─┤ vạch 1px stroke-divider
+│ sidebar  │  nội dung                              │  pane     │  │
+└──────────┴───────────────────────────────────────┴───────────┘ ─┘
+```
+
 ## Viền và đổi kích thước
 
 - Viền **1 px** `stroke-divider` vẽ trong mép (`StrokeKind::Inside`), chỉ khi cửa sổ không phóng to / toàn màn hình (`chrome::window_frame`, gọi **cuối** `ui()`).
