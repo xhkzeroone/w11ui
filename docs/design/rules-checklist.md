@@ -3,7 +3,7 @@
 Mỗi app đi hết danh sách, đánh dấu từng dòng. Bố cục riêng chỉ giữ ở chỗ trang ghi là ngoại lệ (wgit theo OpenGit, nút cửa sổ Breeze).
 
 ## Khoảng cách và khung
-- [ ] **Kiểu khung** (1-frame.md › Hai kiểu khung): app có tab → dải tab + toolbar có menu (menu ẩn khi Global Menu hiện); app **không tab** → `chrome::command_title_bar` (← · tiêu đề · lệnh mở · vùng kéo · lệnh dùng nhiều · nút pane · nút cửa sổ), **không** toolbar, **không** `MenuBar` trong cửa sổ; lệnh ít dùng trong ⋯ hoặc Cài đặt; vẫn xuất Global Menu đủ và giữ mọi phím tắt. Thiếu chỗ: `chrome::title_bar_room` → `icons::text_button_compact(.., true)`.
+- [ ] **Kiểu khung** (1-frame.md › Hai kiểu khung): app có tab → dải tab + toolbar có menu (menu ẩn khi Global Menu hiện); app **không tab** → `simple_title_bar` (chỉ tên) + `chrome::toolbar` (chỉ nút tính năng: ← / Mở ▾ trái; lệnh dùng nhiều, ⋯, nút pane phải), **không** `MenuBar` trong cửa sổ; lệnh ít dùng trong ⋯ hoặc bánh răng; vẫn xuất Global Menu đủ và giữ mọi phím tắt. Thiếu chỗ: `icons::text_button_compact(.., true)`.
 - [ ] Lệnh dùng nhiều nằm thẳng trên thanh (toolbar hoặc thanh tiêu đề có lệnh), không giấu trong ⋯; nút có chữ thì chữ **ngắn** (1–2 từ: "Tiếp", "Mở"), tên đủ ở tooltip và trong menu.
 - [ ] Toolbar / menubar: `tokens::margin_bar()` (có thanh bên: 8 trái / 12 phải) hoặc `margin_bar_single()` (12 / 12), cao 36.
 - [ ] MenuBar vẽ sau cùng; phần dồn phải vẽ trước trong `right_to_left`.
@@ -44,7 +44,7 @@ Mỗi app đi hết danh sách, đánh dấu từng dòng. Bố cục riêng ch�
 - [ ] Badge: số cao 16 nền `accent_tint`; nhãn chữ cao 24, lề 10, nền màu nhãn × 0.16 / 0.24, chữ đậm màu nhãn; màu nhãn giữ nghĩa (xanh lá thành công/GET, cam đã sửa/POST, xanh dương thông tin/PUT/remote, tím nhánh/PATCH, đỏ lỗi/DELETE).
 - [ ] Spinner 14 trong dòng, 24 trong pane, 32 toàn cửa sổ.
 - [ ] Trang trống: icon 32 `text_secondary`, cách đỉnh 40, tiêu đề 15 đậm, câu phụ `text_secondary`.
-- [ ] Nút mở pane phải: nút cuối toolbar (app không tab: nút cuối trước nút cửa sổ), `Icon::PreviewPane`, Alt+P, mục check trong Xem.
+- [ ] Nút mở pane phải: nút cuối toolbar, `Icon::PreviewPane`, Alt+P, mục check trong Xem.
 
 ## Màu, chữ, icon
 - [ ] Không màu cứng trong giao diện: dùng `tokens::colors` (`danger`, `warning`, `success`, `accent_tint`, `subtle_*`, `stroke_*`, `text_*`). Màu dữ liệu (đồ thị, diff, cú pháp, nhãn) giữ.

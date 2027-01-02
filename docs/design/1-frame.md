@@ -17,12 +17,14 @@ Cửa sổ chính tự vẽ khung (`with_decorations(false)`, `chrome::native_op
  viền 1px stroke-divider khi không phóng to; kéo cạnh 6 px để đổi kích thước
 ```
 
-App **không tab** (trình phát, app một trang): title bar và toolbar gộp thành một hàng, không menu trong cửa sổ:
+App **không tab** (trình phát, app một trang): title bar chỉ có tên (tên tệp dài thoải mái), toolbar có các nút tính năng, **không** dải menu:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐ ─┐
-│ ← Tiêu đề  [Mở ▾]     vùng kéo     [Tốc độ ▾] [📷] │ [▯]  ─ □ ✕ │  │ thanh tiêu đề có lệnh 40   surface-title
-├──────────┬───────────────────────────────────────┬───────────┤ ─┤ vạch 1px stroke-divider
+│ tên-tệp-rất-dài.mkv - Media Player     vùng kéo       ─  □  ✕ │  │ title bar 40 (simple_title_bar)
+├──────────────────────────────────────────────────────────────┤ ─┤
+│ [Mở ▾]                    [Phụ đề ▾] [Tốc độ ▾] [📷] │ [⋯] [▯] │  │ toolbar 36 (chrome::toolbar), không menu
+├──────────┬───────────────────────────────────────┬───────────┤ ─┤
 │ sidebar  │  nội dung                              │  pane     │  │
 └──────────┴───────────────────────────────────────┴───────────┘ ─┘
 ```
@@ -41,14 +43,14 @@ App **không tab** (trình phát, app một trang): title bar và toolbar gộp 
 
 ### Hai kiểu khung: có tab và không tab
 
-| | **App có tab** (notepad, wmarkdown, wterminal, fexplorer…) | **App không tab** (trình phát, app một trang: wvideo, wmusic…) |
+| | **App có tab** (notepad, wmarkdown, wterminal, fexplorer…) | **App không tab** (trình phát, app một trang: wvideo, wmusic, wcalendar…) |
 |---|---|---|
-| Title bar 40 | dải tab + nút +, vùng kéo, nút cửa sổ | **thanh tiêu đề có lệnh** (`chrome::command_title_bar`): [← nếu có] · tiêu đề · lệnh mở (Mở ▾) · vùng kéo ≥ 48 · lệnh dùng nhiều · vạch · nút pane · nút cửa sổ |
-| Toolbar 36 | có: menu (File, Edit, View…) rồi lệnh, toggle dồn phải | **không có** (không phí một hàng chỉ có tiêu đề) |
-| Menu trong cửa sổ | có khi Global Menu tắt | **không**: lệnh dùng nhiều nằm trên thanh tiêu đề, còn lại ở ⋯ / nút Cài đặt (bánh răng); Global Menu của Plasma vẫn xuất đủ; mọi lệnh giữ phím tắt |
+| Title bar 40 | dải tab + nút +, vùng kéo, nút cửa sổ | `simple_title_bar`: chỉ tên (app, hoặc tệp đang mở - app), vùng kéo, nút cửa sổ |
+| Toolbar 36 | menu (File, Edit, View…) rồi lệnh, toggle dồn phải | `chrome::toolbar`: chỉ **nút tính năng** (← Quay lại, Mở ▾ bên trái; lệnh dùng nhiều, ⋯, nút pane bên phải) |
+| Menu trong cửa sổ | có khi Global Menu tắt | **không**: lệnh ít dùng ở ⋯ hoặc bánh răng Cài đặt (trên toolbar hoặc thanh bên); Global Menu của Plasma vẫn xuất đủ; mọi lệnh giữ phím tắt |
 
 - App có tab: **không đặt menu, ô tìm kiếm hay nút lệnh trong title bar** ngoài dải tab và nút +. (Lệnh thuộc toolbar.)
-- App không tab: nút trên thanh tiêu đề như nút toolbar (cao 30, cách 2, nhóm cách 12 hoặc `tokens::vsep`). Nút cửa sổ ở bên phải: lệnh cuối cách chúng 4; nút cửa sổ dồn hết sang trái (kwinrc): lệnh cuối cách mép cửa sổ 12. Thiếu chỗ (`chrome::title_bar_room` nhỏ hơn tổng bề rộng nút) thì nút bỏ chữ (`icons::text_button_compact(.., true)`), không bỏ nút.
+- App không tab: lệnh không bao giờ lên title bar (tên tệp dài không đẩy nút đi). Thiếu chỗ trên toolbar (`ui.available_width()` nhỏ hơn tổng bề rộng nút) thì nút bỏ chữ (`icons::text_button_compact(.., true)`), không bỏ nút.
 - Chỉ có tiêu đề, không lệnh nào (hộp thoại, cửa sổ phụ): `simple_title_bar`.
 
 ### Nút cửa sổ
@@ -81,7 +83,7 @@ App **không tab** (trình phát, app một trang): title bar và toolbar gộp 
 - **Một hàng duy nhất** dưới title bar: menu (File, Edit, View…) ở đầu trái, lệnh của tài liệu sau đó, các toggle hiển thị (View/Edit/Split, ô Outline, pane thông tin) dồn phải.
 - Khi Plasma Global Menu đang hiện (`GlobalMenu::is_shown()`), bỏ menu trong cửa sổ; hàng còn lại các nút.
 - Nút trong toolbar: nút nhẹ (subtle) cao 30 — nút icon 32 × 30, nút icon + chữ, nút segmented. Hai nút liền nhau cách **2**, hai nhóm cách **12** hoặc vạch dọc 1 px cao 16 với 6 mỗi bên.
-- Lệnh **dùng nhiều** đặt thẳng trên toolbar (app không tab: trên thanh tiêu đề), không giấu trong nút ⋯ (⋯ chỉ còn lệnh ít dùng): nút icon + chữ `icons::text_button`, có ▾ khi nút mở một menu (`Popup::menu(&resp)`; lúc menu mở nút có nền `subtle_selected`). Ví dụ trình phát video: Mở ▾; Phụ đề ▾, Âm thanh ▾, Tốc độ ▾ (chữ là tốc độ đang dùng), Chụp khung hình, rồi vạch ngăn và nút pane.
+- Lệnh **dùng nhiều** đặt thẳng trên toolbar, không giấu trong nút ⋯ (⋯ chỉ còn lệnh ít dùng): nút icon + chữ `icons::text_button`, có ▾ khi nút mở một menu (`Popup::menu(&resp)`; lúc menu mở nút có nền `subtle_selected`). Ví dụ trình phát video: Mở ▾; Phụ đề ▾, Âm thanh ▾, Tốc độ ▾ (chữ là tốc độ đang dùng), Chụp khung hình, rồi vạch ngăn và nút pane.
 - Hàng thứ hai (command bar) chỉ khi bố cục tham chiếu của app có (wgit theo OpenGit; hộp thoại tệp có hàng điều hướng + hàng lệnh như Explorer).
 
 ## Sidebar điều hướng — 240 px (160–400), `surface-window`

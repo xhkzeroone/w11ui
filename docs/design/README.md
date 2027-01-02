@@ -6,7 +6,7 @@ Mọi con số ở đây rút từ mã thật (w11ui b085009 và mã các app ng
 
 ## Nguyên tắc
 
-1. **Giống Windows 11 ở chỗ người dùng đã quen**: title bar có tab (app nhiều tài liệu) hoặc chứa lệnh như Media Player (app không tab), ba nút cửa sổ, menu chuột phải có hàng icon trên cùng, nút chính bên trái nút Huỷ, Esc đóng, Enter đồng ý.
+1. **Giống Windows 11 ở chỗ người dùng đã quen**: title bar có tab (app nhiều tài liệu) hoặc chỉ có tên (app không tab, nút tính năng ở toolbar dưới nó), ba nút cửa sổ, menu chuột phải có hàng icon trên cùng, nút chính bên trái nút Huỷ, Esc đóng, Enter đồng ý.
 2. **Hoà vào KDE ở chỗ hệ thống quyết định**: màu nhấn từ `kdeglobals`, thứ tự và kiểu nút cửa sổ từ `kwinrc` (Breeze hoặc Windows), font hệ thống qua fontconfig, Global Menu khi Plasma có (app không tab không vẽ menu trong cửa sổ cả khi Global Menu tắt), hộp thoại là cửa sổ thật có khung hệ thống.
 3. **Một bề mặt, ít viền**: thân cửa sổ là một màu (`surface-window`); thanh tiêu đề và thanh trạng thái tối hơn một bậc (`surface-title`); vùng nhập liệu sáng/tối nhất (`surface-field`). Tách vùng bằng một vạch 1px `stroke-divider`, không bằng bóng.
 4. **Nút nhẹ là mặc định**: trong toolbar, menu, danh sách, mọi thứ không có nền cho tới khi rê chuột (`fill-subtle-hover`). Nút accent tối đa **một** cái mỗi vùng.
@@ -47,7 +47,6 @@ Lưới **4 px**. Thang: `2 · 4 · 6 · 8 · 12 · 16 · 24 · 32 · 48`. `2` v
 | Vùng | Trái/phải | Trên/dưới | Token |
 |---|---|---|---|
 | Title bar (sau nút cửa sổ bên trái) | 6 | — | — |
-| Thanh tiêu đề có lệnh (app không tab) | 6 (sau nút cửa sổ bên trái + 8) | 4 trước nút cửa sổ; 12 khi nút cửa sổ đều ở trái | — |
 | Toolbar, menubar, command bar | 8 trái (theo thanh bên), 12 phải (theo pane) | 3 | `inset-sidebar`, `inset-pane`, `inset-bar-y` |
 | Thanh trạng thái | 12 | căn giữa trong 30 | `inset-status` |
 | Sidebar điều hướng | 8 | 8 | `inset-sidebar` |
@@ -120,7 +119,7 @@ Hover, nhấn, chọn: **đổi ngay** (`duration-state 0ms`). Chỉ còn: chuy�
 ## Các mục khác của tài liệu
 
 - [Khoảng cách](0-spacing.md): thang khoảng cách, lề từng vùng, khoảng giữa các control.
-- [Khung cửa sổ](1-frame.md): hai kiểu khung (có tab: dải tab + toolbar có menu; không tab: thanh tiêu đề có lệnh, không toolbar), nút cửa sổ, sidebar, thanh trạng thái, hộp thoại.
+- [Khung cửa sổ](1-frame.md): hai kiểu khung (có tab: dải tab + toolbar có menu; không tab: title bar chỉ có tên + toolbar chỉ có nút, không menu), nút cửa sổ, sidebar, thanh trạng thái, hộp thoại.
 - [Icon](2-icons.md) và [icon app](2b-app-icons.md): lưới, nét, hai màu, cỡ quang học, cách vẽ icon mới.
 - [Khác biệt cần sửa](3-fixups.md): bảng từng chỗ các app lệch nhau và luật đã chọn.
 - [Mã](4-code.md): module `w11ui::tokens` (nay ở `src/tokens.rs`).

@@ -252,83 +252,30 @@ pub fn simple_title_bar(ui: &mut Ui, id: &str, title: &str) {
     });
 }
 
-/// Thanh tiêu đề có lệnh, cho app **không có tab** (trình phát, app một trang): một hàng thay cho
-/// title bar + toolbar. Từ trái: [nút cửa sổ bên trái] · 6 · `leading` (vd. ← Quay lại) · tiêu đề
-/// · `commands` (vd. Mở ▾) · vùng kéo (≥ 48) · `trailing` (vẽ **phải sang trái**: nút cuối cùng
-/// bên phải vẽ trước) · nút cửa sổ. Nút cao 30, cách nhau 2 (`icons::button`,
-/// `icons::text_button_compact`); vạch 1 px `stroke-divider` dưới thanh. App không tab không
-/// hiện menu trong cửa sổ: lệnh dùng nhiều nằm ở đây, còn lại trong ⋯ / Cài đặt; Global Menu
-/// của Plasma vẫn có đủ. Thiếu chỗ thì app tự cho nút bỏ chữ (`compact`, xem
-/// [`title_bar_room`]).
-pub fn command_title_bar(
-    ui: &mut Ui,
-    id: &str,
-    title: &str,
-    leading: impl FnOnce(&mut Ui),
-    commands: impl FnOnce(&mut Ui),
-    trailing: impl FnOnce(&mut Ui),
-) {
-    let fill = style::title_fill(ui.visuals());
-    egui::Panel::top(id)
-        .frame(egui::Frame::new().fill(fill))
+/// Toolbar 36 của app **không có tab** (dưới `simple_title_bar`): các nút tính năng, không dải
+/// menu trong cửa sổ (Global Menu của Plasma vẫn có đủ; lệnh ít dùng trong ⋯ hoặc bánh răng).
+/// `left` vẽ trái sang phải (← Quay lại, Mở ▾…); `right` vẽ **phải sang trái** (nút cuối cùng bên
+/// phải, thường là nút pane, vẽ trước). Nút cách nhau 2 (`icons::button`,
+/// `icons::text_button_compact`); `margin`: `tokens::margin_bar()` khi có thanh bên, không thì
+/// `margin_bar_single()`. Thiếu chỗ thì app cho nút bỏ chữ (so `ui.available_width()` trước khi
+/// gọi).
+pub fn toolbar(ui: &mut Ui, id: &str, margin: egui::Margin, left: impl FnOnce(&mut Ui), right: impl FnOnce(&mut Ui)) {
+    egui::Panel::top(id.to_string())
+        .exact_size(crate::tokens::TOOLBAR_H)
+        .frame(egui::Frame::new().fill(ui.visuals().panel_fill).inner_margin(margin))
         .show_separator_line(true)
-        .exact_size(BAR_HEIGHT)
         .show(ui, |ui| {
-            let w = ui.available_width();
-            ui.allocate_ui_with_layout(vec2(w, BAR_HEIGHT), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.spacing_mut().item_spacing.x = 0.0;
-                let deco = decoration();
-                if !deco.left.is_empty() {
-                    ui.add_space(if deco.style == ButtonStyle::Breeze { BREEZE_MARGIN } else { 0.0 });
-                    buttons(ui, &deco.left, deco.style);
-                    ui.add_space(8.0);
-                }
-                ui.add_space(6.0);
-                ui.spacing_mut().item_spacing.x = crate::tokens::SPACE_2;
-                leading(ui);
-                ui.add_space(crate::tokens::SPACE_8);
-                let focused = ui.ctx().input(|i| i.viewport().focused.unwrap_or(true));
-                let c = crate::tokens::colors(ui.visuals());
-                title_text(ui, title, if focused { c.text_primary } else { c.text_secondary });
-                ui.add_space(crate::tokens::SPACE_12);
-                commands(ui);
-                let rest = (ui.available_width() - deco.right_width()).max(0.0);
-                ui.allocate_ui_with_layout(vec2(rest, BAR_HEIGHT), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.horizontal_centered(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = crate::tokens::SPACE_2;
-                    // 4 before the window buttons; with none on the right (all on the left), 12
-                    // from the window's edge, as a toolbar
-                    let edge = if deco.right.is_empty() { crate::tokens::SPACE_12 - crate::tokens::SPACE_2 } else { crate::tokens::SPACE_4 };
-                    ui.add_space(edge);
-                    trailing(ui);
-                    let drag_w = ui.available_width();
-                    if drag_w > 0.0 {
-                        let drag = ui.allocate_response(vec2(drag_w, BAR_HEIGHT), Sense::click_and_drag());
-                        if drag.double_clicked() {
-                            toggle_maximize(ui.ctx());
-                        } else if drag.drag_started_by(egui::PointerButton::Primary) {
-                            ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
-                        } else if drag.secondary_clicked() {
-                            show_window_menu();
-                        }
-                    }
+                    right(ui);
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = crate::tokens::SPACE_2;
+                        left(ui);
+                    });
                 });
-                ui.spacing_mut().item_spacing.x = 0.0;
-                buttons(ui, &deco.right, deco.style);
-                if deco.style == ButtonStyle::Breeze && !deco.right.is_empty() {
-                    ui.add_space(BREEZE_MARGIN);
-                }
             });
         });
-}
-
-/// Chỗ cho lệnh trong [`command_title_bar`]: bề rộng cửa sổ trừ nút cửa sổ, tiêu đề và vùng kéo
-/// tối thiểu 48. App so với tổng bề rộng nút của nó để chọn `compact` (nút chỉ icon).
-pub fn title_bar_room(ctx: &egui::Context, title: &str) -> f32 {
-    let font = egui::FontId::proportional(crate::tokens::TEXT_SMALL);
-    let tw = ctx.fonts_mut(|f| f.layout_no_wrap(title.to_string(), font, Color32::WHITE).size().x);
-    let d = decoration();
-    let left = if d.left.is_empty() { 0.0 } else { d.left.len() as f32 * d.slot() + 8.0 };
-    ctx.content_rect().width() - d.right_width() - left - 6.0 - tw - 8.0 - 12.0 - 48.0
 }
 
 /// Chữ tiêu đề cửa sổ (TEXT_SMALL), nằm giữa chiều cao thanh tiêu đề.
