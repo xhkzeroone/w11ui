@@ -64,6 +64,7 @@ pub enum Icon {
     SplitRight,
     /// A pane split one above the other, the new half below.
     SplitDown,
+    ChevronLeft,
     ChevronRight,
     ChevronDown,
     Open,
@@ -420,6 +421,7 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(p, vec![m.p(0.8, 0.6), m.p(0.8, 0.98)], s);
             line(p, vec![m.p(0.61, 0.79), m.p(0.99, 0.79)], s);
         }
+        Icon::ChevronLeft => line(p, vec![m.p(0.64, 0.2), m.p(0.34, 0.5), m.p(0.64, 0.8)], s),
         Icon::ChevronRight => line(p, vec![m.p(0.36, 0.2), m.p(0.66, 0.5), m.p(0.36, 0.8)], s),
         Icon::ChevronDown => line(p, vec![m.p(0.2, 0.36), m.p(0.5, 0.66), m.p(0.8, 0.36)], s),
         Icon::Info => {

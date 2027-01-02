@@ -44,6 +44,7 @@ Cửa sổ chính tự vẽ khung (`with_decorations(false)`, `chrome::native_op
 ### Tab trong title bar (`tabs::tab_strip`)
 
 - Tab cao **34** (cách đỉnh 6), rộng chia đều trong **72–240**.
+- **Nhiều tab**: hết chỗ chia 72 thì tab đang chọn giữ **72** (icon + ×), các tab khác thu xuống tới **40** và chỉ còn icon (không tên, không ×; chuột giữa vẫn đóng, rê vào hiện tên; có thay đổi chưa lưu: chấm bán kính 3 ở góc trên phải icon). Vẫn không vừa thì dải tab **cuộn ngang**: nút ‹ › rộng 36 ở hai đầu (như nút +: vùng rê 30 × 28 bo `radius-md`, icon 14) (mờ `text-disabled` khi đã tới đầu/cuối), lăn chuột trên dải tab cũng cuộn, tab đang chọn (bấm, phím tắt, tab mới, kéo đổi chỗ) tự cuộn vào tầm nhìn, kéo tab sát mép thì cuộn theo. Nút +, vùng kéo và nút cửa sổ không bao giờ bị tab đè.
 - Tab đang chọn: nền `surface-window`, bo trên **8** (`radius-lg`) và hai **chân** cong bán kính 8 nối mềm xuống thân cửa sổ; chữ `text-strong`.
 - Tab khác: không nền; rê chuột → `fill-subtle-hover` thu vào 2 × 3, `radius-md`. Giữa hai tab không chọn (và không kề tab đang chọn) có vạch 1 px `stroke-divider`, thu vào 8 trên/dưới.
 - Bên trong: icon **16** tâm cách mép trái 18 (tức icon từ 10 tới 26) · **8** · tên (cắt bớt ở cuối) · nút × **24** tâm cách mép phải 16.

@@ -15,6 +15,8 @@ w11ui:
   close: Đóng
   new_tab: Thẻ mới
   close_tab: Đóng thẻ
+  tabs_scroll_left: Cuộn thẻ sang trái
+  tabs_scroll_right: Cuộn thẻ sang phải
   ct:
     default: Theo giao diện
     background: Nền

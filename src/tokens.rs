@@ -81,7 +81,10 @@ pub fn margin_dialog() -> egui::Margin {
 
 pub const TITLEBAR_H: f32 = 40.0; // = chrome::BAR_HEIGHT
 pub const TAB_H: f32 = 34.0;
+/// Tab đang chọn, và mọi tab khi còn chia đều được: icon + tên + ×.
 pub const TAB_W_MIN: f32 = 72.0;
+/// Tab không chọn khi chật: chỉ còn icon. Chật hơn nữa thì dải tab cuộn.
+pub const TAB_W_NARROW: f32 = 40.0;
 pub const TAB_W_MAX: f32 = 240.0;
 pub const WINDOW_BUTTON_W: f32 = 46.0; // = chrome::CONTROL_WIDTH
 pub const TOOLBAR_H: f32 = 36.0;

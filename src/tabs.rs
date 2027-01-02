@@ -57,14 +57,19 @@ pub fn tab_strip(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32) ->
 /// Như [`tab_strip`], thêm: `drop_x` = hoành độ của một tab đang được kéo tới từ cửa sổ khác;
 /// thanh tab vẽ vạch chỗ chèn và trả về chỉ số chèn.
 pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32, drop_x: Option<f32>) -> StripOut {
+    use crate::tokens::{TAB_W_MAX, TAB_W_MIN, TAB_W_NARROW};
     let mut ev = vec![];
     let start = ui.cursor().min;
     let h = chrome::BAR_HEIGHT;
     let plus_w = 40.0;
-    let room = ui.available_width() - chrome::controls_width() - min_drag - plus_w;
-    let tab_w = (room / tabs.len().max(1) as f32).clamp(72.0, 240.0);
+    let room = (ui.available_width() - chrome::controls_width() - min_drag - plus_w).max(0.0);
+    let widths = tab_widths(tabs.len(), active, room);
+    let total: f32 = widths.iter().sum();
+    // Không vừa cả khi đã thu nhỏ: dải tab cuộn ngang, ‹ › ở hai đầu
+    let overflow = total > room + 0.5;
     let closable = tabs.len() > 1;
     let drag_id = egui::Id::unique("w11ui_tab_drag");
+    let scroll_id = egui::Id::unique("w11ui_tab_scroll");
     // The drag is ours, not egui's: after a reorder the tab sits at another index, while egui keeps
     // the drag on the widget at the old index (ids follow the position). So "is this tab being
     // dragged" is `dragging == Some(i)` while the button is held, never `resp.dragged()`.
@@ -75,16 +80,88 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
         dragging = None;
     }
     let pointer = ui.ctx().input(|i| i.pointer.latest_pos());
+
+    // Vùng chứa tab (và hai nút cuộn khi tràn)
+    let arrows = if overflow {
+        let (l, lr) = ui.allocate_exact_size(vec2(ARROW_W, h), Sense::click());
+        let (view, _) = ui.allocate_exact_size(vec2((room - 2.0 * ARROW_W).max(0.0), h), Sense::hover());
+        let (r, rr) = ui.allocate_exact_size(vec2(ARROW_W, h), Sense::click());
+        Some(((l, lr), view, (r, rr)))
+    } else {
+        None
+    };
+    let view = match &arrows {
+        Some((_, v, _)) => *v,
+        None => ui.allocate_exact_size(vec2(total, h), Sense::hover()).0,
+    };
+
+    // Vị trí cuộn: (offset, tab đang chọn, số tab, bề rộng vùng tab) của lần vẽ trước
+    let (mut off, last_active, last_n, last_w): (f32, usize, usize, f32) =
+        ui.ctx().data(|d| d.get_temp(scroll_id)).unwrap_or((0.0, usize::MAX, 0, 0.0));
+    let max_off = (total - view.width()).max(0.0);
+    if overflow {
+        let step = (view.width() * 0.5).max(TAB_W_NARROW);
+        if let Some(((_, l), _, (_, r))) = &arrows {
+            if l.clicked() {
+                off -= step;
+            }
+            if r.clicked() {
+                off += step;
+            }
+        }
+        if ui.rect_contains_pointer(view) {
+            let d = ui.input(|i| i.smooth_scroll_delta);
+            if d != egui::Vec2::ZERO {
+                off -= d.x + d.y;
+                ui.input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
+            }
+        }
+        // kéo tab tới sát mép thì cuộn theo
+        if let (Some(_), true, Some(p)) = (dragging, held, pointer) {
+            let edge = 24.0;
+            if p.x < view.min.x + edge && off > 0.0 {
+                off -= 8.0;
+                ui.ctx().request_repaint();
+            } else if p.x > view.max.x - edge && off < max_off {
+                off += 8.0;
+                ui.ctx().request_repaint();
+            }
+        }
+        // đổi tab (bấm, phím tắt, tab mới, kéo đổi chỗ) hay đổi cỡ cửa sổ: tab đang chọn hiện trọn
+        if active != last_active || tabs.len() != last_n || (view.width() - last_w).abs() > 0.5 {
+            if let Some(w) = widths.get(active) {
+                let x0: f32 = widths[..active].iter().sum();
+                if x0 < off {
+                    off = x0;
+                } else if x0 + w > off + view.width() {
+                    off = x0 + w - view.width();
+                }
+            }
+        }
+        off = off.clamp(0.0, max_off);
+        ui.ctx().data_mut(|d| d.insert_temp(scroll_id, (off, active, tabs.len(), view.width())));
+    } else {
+        // chưa tràn: quên tab đã chọn, để lúc bắt đầu tràn (thêm tab, thu hẹp cửa sổ) tab đang
+        // chọn được cuộn vào tầm nhìn
+        off = 0.0;
+        ui.ctx().data_mut(|d| d.insert_temp(scroll_id, (0.0f32, usize::MAX, 0usize, 0.0f32)));
+    }
+
+    let outer_clip = ui.clip_rect();
+    if overflow {
+        ui.set_clip_rect(view.intersect(outer_clip));
+    }
+    let clip = ui.clip_rect();
+
     let mut rects = Vec::with_capacity(tabs.len());
     let mut ghost: Option<(usize, Rect)> = None;
-
+    let mut x = view.min.x - off;
     for (i, tab) in tabs.iter().enumerate() {
         let is_active = i == active;
-        let (full, resp) = ui.allocate_exact_size(vec2(tab_w, h), Sense::click_and_drag());
+        let w = widths[i];
+        let full = Rect::from_min_size(pos2(x, start.y), vec2(w, h));
+        x += w;
         rects.push(full);
-        if resp.drag_started_by(egui::PointerButton::Primary) {
-            ui.ctx().data_mut(|d| d.insert_temp(drag_id, i));
-        }
         // Kéo ra khỏi thanh tab (lên/xuống quá xa, hoặc ra ngoài cửa sổ) -> tách
         if dragging == Some(i) && held {
             if let Some(p) = pointer {
@@ -94,14 +171,22 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
                     ev.push(TabEvent::DragOut(i));
                 }
             }
-        }
-        if dragging == Some(i) && held {
             ghost = Some((i, full));
+        }
+        if full.max.x <= clip.min.x || full.min.x >= clip.max.x {
+            continue; // cuộn khuất
+        }
+        let resp = ui.interact(full, ui.scope_id().with(("w11ui_tab", i)), Sense::click_and_drag());
+        if resp.drag_started_by(egui::PointerButton::Primary) {
+            ui.ctx().data_mut(|d| d.insert_temp(drag_id, i));
         }
         // while a tab is dragged (also once torn off) no tab lights up: egui still "hovers" the
         // widget in the old slot
         let hovered = resp.hovered() && dragging.is_none() && ui.ctx().dragged_id().is_none();
         let rect = Rect::from_min_max(pos2(full.min.x, full.min.y + 6.0), full.max);
+        // Tab hẹp (không phải tab đang chọn): chỉ icon, không tên, không ×; chuột giữa vẫn đóng
+        let narrow = !is_active && w < TAB_W_MIN - 0.5;
+        let has_icon = !matches!(tab.icon, TabIcon::None);
         let painter = ui.painter();
         let r = CornerRadius { nw: crate::tokens::RADIUS_LG as u8, ne: crate::tokens::RADIUS_LG as u8, sw: 0, se: 0 };
         if is_active {
@@ -118,7 +203,8 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
             );
         }
 
-        let ir = Rect::from_center_size(pos2(rect.min.x + 18.0, rect.center().y), vec2(16.0, 16.0));
+        let icon_x = if narrow { rect.center().x } else { rect.min.x + 18.0 };
+        let ir = Rect::from_center_size(pos2(icon_x, rect.center().y), vec2(16.0, 16.0));
         let mut text_x = rect.min.x + 12.0;
         match &tab.icon {
             TabIcon::None => {}
@@ -151,14 +237,37 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
                 text_x = ir.max.x + 8.0;
             }
         }
+        let col = if is_active { ui.visuals().strong_text_color() } else { ui.visuals().text_color() };
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        if narrow {
+            if !has_icon {
+                // không có icon: đầu tên, cắt trong tab
+                let text_rect = rect.shrink2(vec2(8.0, 0.0));
+                let galley = painter.layout_no_wrap(tab.title.to_string(), font, col);
+                let gy = rect.center().y - galley.size().y / 2.0;
+                painter.with_clip_rect(text_rect.intersect(clip)).galley(pos2(text_rect.min.x, gy), galley, col);
+            }
+            if tab.modified {
+                let c = if has_icon { pos2(ir.max.x + 1.0, ir.min.y + 1.0) } else { pos2(rect.max.x - 6.0, rect.min.y + 8.0) };
+                painter.circle_filled(c, 3.0, ui.visuals().text_color());
+            }
+            if closable && resp.middle_clicked() {
+                ev.push(TabEvent::Close(i));
+            } else if resp.clicked() || resp.drag_started() {
+                ev.push(TabEvent::Select(i));
+            }
+            let _ = resp.on_hover_text(tab.tooltip.unwrap_or(tab.title));
+            continue;
+        }
         // nút × gọn 24 × 24 bo 4 (IconButton bản gọn)
         let close_rect = Rect::from_center_size(pos2(rect.max.x - 18.0, rect.center().y), vec2(24.0, 24.0));
         let text_rect = Rect::from_min_max(pos2(text_x, rect.min.y), pos2(close_rect.min.x - 2.0, rect.max.y));
-        let col = if is_active { ui.visuals().strong_text_color() } else { ui.visuals().text_color() };
-        let galley = painter.layout_no_wrap(tab.title.to_string(), egui::TextStyle::Body.resolve(ui.style()), col);
+        let galley = painter.layout_no_wrap(tab.title.to_string(), font, col);
         let gy = rect.center().y - galley.size().y / 2.0;
-        // mờ dần ở cuối nếu tên quá dài
-        painter.with_clip_rect(text_rect).galley(pos2(text_rect.min.x, gy), galley, col);
+        // cắt ở cuối nếu tên quá dài; chỗ chưa tới 24 px (tab đang chọn lúc chật) thì bỏ tên
+        if text_rect.width() >= 24.0 || !has_icon {
+            painter.with_clip_rect(text_rect.intersect(clip)).galley(pos2(text_rect.min.x, gy), galley, col);
+        }
 
         let cresp = ui.interact(close_rect, ui.scope_id().with(("w11ui_tab_close", i)), Sense::click());
         let hot = hovered || (cresp.hovered() && ui.ctx().dragged_id().is_none());
@@ -186,17 +295,19 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
     if let Some(x) = drop_x {
         let idx = rects.iter().position(|r| x < r.center().x).unwrap_or(rects.len());
         let lx = if idx < rects.len() { rects[idx].min.x } else { rects.last().map_or(start.x, |r| r.max.x) };
-        let top = rects.first().map_or(start.y, |r| r.min.y) + 8.0;
+        let lx = lx.clamp(clip.min.x + 1.5, (clip.max.x - 1.5).max(clip.min.x + 1.5));
+        let top = start.y + 8.0;
         let accent = ui.visuals().selection.stroke.color;
         ui.painter().line_segment([pos2(lx, top), pos2(lx, top + h - 12.0)], Stroke::new(3.0, accent));
         insert_at = Some(idx);
     }
+    ui.set_clip_rect(outer_clip);
 
-    // Đổi chỗ khi kéo ngang qua tab khác
+    // Đổi chỗ khi kéo ngang qua tab khác (chỉ phần tab đang thấy)
     if ev.iter().any(|e| matches!(e, TabEvent::DragOut(_))) {
         // đã tách ra, không đổi chỗ nữa
     } else if let (Some(from), Some(p)) = (dragging, pointer) {
-        if p.y <= rects.first().map_or(0.0, |r| r.max.y) + 20.0 {
+        if p.y <= start.y + h + 20.0 && p.x >= clip.min.x && p.x < clip.max.x {
             if let Some(to) = rects.iter().position(|r| p.x >= r.min.x && p.x < r.max.x) {
                 if to != from {
                     ev.push(TabEvent::Move(from, to));
@@ -208,18 +319,36 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
     // "Bóng" tab đi theo con trỏ khi kéo xuống dưới thanh tab
     if let (Some((i, full)), Some(p)) = (ghost, pointer) {
         if p.y > full.max.y + 8.0 {
+            let gw = full.width().max(TAB_W_MIN * 2.0).min(TAB_W_MAX);
             let layer = egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("w11ui_tab_ghost"));
             let painter = ui.ctx().layer_painter(layer);
-            let r = Rect::from_min_size(p + vec2(-tab_w / 2.0, -14.0), vec2(tab_w, 30.0));
+            let r = Rect::from_min_size(p + vec2(-gw / 2.0, -14.0), vec2(gw, 30.0));
             painter.rect_filled(r, 6.0, ui.visuals().panel_fill.gamma_multiply(0.92));
             painter.rect_stroke(r, 6.0, Stroke::new(1.0, ui.visuals().selection.stroke.color), egui::StrokeKind::Inside);
-            painter.text(
+            painter.with_clip_rect(r.shrink(4.0)).text(
                 r.left_center() + vec2(12.0, 0.0),
                 egui::Align2::LEFT_CENTER,
                 tabs[i].title,
                 egui::TextStyle::Body.resolve(ui.style()),
                 ui.visuals().text_color(),
             );
+        }
+    }
+
+    // nút cuộn ‹ ›: mờ khi đã tới đầu/cuối
+    if let Some(((lr, l), _, (rr, r))) = arrows {
+        for (full, resp, icon, enabled, tip) in [
+            (lr, l, Icon::ChevronLeft, off > 0.5, t!("w11ui.tabs_scroll_left")),
+            (rr, r, Icon::ChevronRight, off < max_off - 0.5, t!("w11ui.tabs_scroll_right")),
+        ] {
+            let rect = Rect::from_center_size(pos2(full.center().x, full.center().y + 3.0), vec2(30.0, 28.0));
+            let colors = crate::tokens::colors(ui.visuals());
+            if enabled && resp.hovered() {
+                ui.painter().rect_filled(rect, crate::tokens::RADIUS_MD, colors.subtle_hover);
+            }
+            let col = if enabled { ui.visuals().text_color() } else { colors.text_disabled };
+            icons::paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(14.0, 14.0)), icon, col);
+            let _ = resp.on_hover_text(tip.as_ref());
         }
     }
 
@@ -235,6 +364,22 @@ pub fn tab_strip_ex(ui: &mut Ui, tabs: &[Tab<'_>], active: usize, min_drag: f32,
     }
     let rect = Rect::from_min_max(start, pos2(full.max.x, start.y + h));
     StripOut { events: ev, rect, insert_at }
+}
+
+/// Bề rộng nút cuộn ‹ › khi dải tab tràn; vùng rê 30 × 28 bo `radius-md`, như nút +.
+const ARROW_W: f32 = 36.0;
+
+/// Bề rộng từng tab: chia đều `room` trong TAB_W_MIN–TAB_W_MAX; chật hơn thì tab đang chọn giữ
+/// TAB_W_MIN (icon + ×) và các tab khác thu xuống tới TAB_W_NARROW (chỉ icon). Tổng có thể vượt
+/// `room`: khi đó dải tab cuộn.
+fn tab_widths(n: usize, active: usize, room: f32) -> Vec<f32> {
+    use crate::tokens::{TAB_W_MAX, TAB_W_MIN, TAB_W_NARROW};
+    let even = room / n.max(1) as f32;
+    if even >= TAB_W_MIN || n <= 1 {
+        return vec![even.clamp(TAB_W_MIN, TAB_W_MAX); n];
+    }
+    let other = ((room - TAB_W_MIN) / (n - 1) as f32).clamp(TAB_W_NARROW, TAB_W_MIN);
+    (0..n).map(|i| if i == active { TAB_W_MIN } else { other }).collect()
 }
 
 /// Hai "chân" bo cong ở góc dưới của tab đang chọn (như Windows 11 / Chrome): tab loe ra
@@ -264,5 +409,26 @@ fn paint_feet(painter: &egui::Painter, rect: Rect, fill: egui::Color32) {
         painter.add(egui::Shape::mesh(mesh));
         // viền mảnh cùng màu dọc cung cho mịn (khử răng cưa)
         painter.add(egui::Shape::line(arc, Stroke::new(1.0, fill)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tab_widths;
+    use crate::tokens::{TAB_W_MAX, TAB_W_MIN, TAB_W_NARROW};
+
+    #[test]
+    fn widths_fit_then_shrink_then_overflow() {
+        assert_eq!(tab_widths(2, 0, 1000.0), vec![TAB_W_MAX; 2]);
+        assert_eq!(tab_widths(5, 0, 500.0), vec![100.0; 5]);
+        // chật: tab chọn giữ TAB_W_MIN, còn lại chia phần còn lại
+        let w = tab_widths(11, 3, 572.0);
+        assert_eq!(w[3], TAB_W_MIN);
+        assert_eq!(w[0], 50.0);
+        assert!((w.iter().sum::<f32>() - 572.0).abs() < 0.01);
+        // rất chật: không dưới TAB_W_NARROW, tổng vượt room (cuộn)
+        let w = tab_widths(40, 0, 600.0);
+        assert_eq!(w[1], TAB_W_NARROW);
+        assert!(w.iter().sum::<f32>() > 600.0);
     }
 }
