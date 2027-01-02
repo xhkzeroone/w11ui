@@ -27,8 +27,19 @@ Cửa sổ chính tự vẽ khung (`with_decorations(false)`, `chrome::native_op
 - Nút cửa sổ đọc từ `kwinrc` (`ButtonsOnLeft`/`ButtonsOnRight`, `library`). Không đọc được thì kiểu Windows, 3 nút bên phải.
 - Thứ tự từ trái: [nút cửa sổ bên trái + 8] · **6** · nội dung app (tab hoặc tiêu đề) · vùng kéo · nút cửa sổ bên phải.
 - **Vùng kéo**: kéo = di chuyển cửa sổ, đúp = phóng to/khôi phục, chuột phải = menu cửa sổ KWin (Alt+F3). Luôn chừa vùng kéo ≥ 48 px (`tab_strip(…, min_drag)`), kể cả khi nhiều tab.
-- App không có tab: `simple_title_bar` — chữ `small` (12) cách mép trái 6 + 8.
-- **Không đặt menu, ô tìm kiếm hay nút lệnh trong title bar** ngoài dải tab và nút +. (Lệnh thuộc toolbar.)
+- Chữ tiêu đề `small` (12) cách mép trái 6 + 8.
+
+### Hai kiểu khung: có tab và không tab
+
+| | **App có tab** (notepad, wmarkdown, wterminal, fexplorer…) | **App không tab** (trình phát, app một trang: wvideo, wmusic…) |
+|---|---|---|
+| Title bar 40 | dải tab + nút +, vùng kéo, nút cửa sổ | **thanh tiêu đề có lệnh** (`chrome::command_title_bar`): [← nếu có] · tiêu đề · lệnh mở (Mở ▾) · vùng kéo ≥ 48 · lệnh dùng nhiều · vạch · nút pane · nút cửa sổ |
+| Toolbar 36 | có: menu (File, Edit, View…) rồi lệnh, toggle dồn phải | **không có** (không phí một hàng chỉ có tiêu đề) |
+| Menu trong cửa sổ | có khi Global Menu tắt | **không**: lệnh dùng nhiều nằm trên thanh tiêu đề, còn lại ở ⋯ / nút Cài đặt (bánh răng); Global Menu của Plasma vẫn xuất đủ; mọi lệnh giữ phím tắt |
+
+- App có tab: **không đặt menu, ô tìm kiếm hay nút lệnh trong title bar** ngoài dải tab và nút +. (Lệnh thuộc toolbar.)
+- App không tab: nút trên thanh tiêu đề như nút toolbar (cao 30, cách 2, nhóm cách 12 hoặc `tokens::vsep`). Thiếu chỗ (`chrome::title_bar_room` nhỏ hơn tổng bề rộng nút) thì nút bỏ chữ (`icons::text_button_compact(.., true)`), không bỏ nút.
+- Chỉ có tiêu đề, không lệnh nào (hộp thoại, cửa sổ phụ): `simple_title_bar`.
 
 ### Nút cửa sổ
 
@@ -60,8 +71,7 @@ Cửa sổ chính tự vẽ khung (`with_decorations(false)`, `chrome::native_op
 - **Một hàng duy nhất** dưới title bar: menu (File, Edit, View…) ở đầu trái, lệnh của tài liệu sau đó, các toggle hiển thị (View/Edit/Split, ô Outline, pane thông tin) dồn phải.
 - Khi Plasma Global Menu đang hiện (`GlobalMenu::is_shown()`), bỏ menu trong cửa sổ; hàng còn lại các nút.
 - Nút trong toolbar: nút nhẹ (subtle) cao 30 — nút icon 32 × 30, nút icon + chữ, nút segmented. Hai nút liền nhau cách **2**, hai nhóm cách **12** hoặc vạch dọc 1 px cao 16 với 6 mỗi bên.
-- Lệnh **dùng nhiều** đặt thẳng trên toolbar, không giấu trong nút ⋯ (⋯ chỉ còn lệnh ít dùng): nút icon + chữ `icons::text_button`, có ▾ khi nút mở một menu (`Popup::menu(&resp)`; lúc menu mở nút có nền `subtle_selected`). Ví dụ trình phát video: Mở ▾ sau menu; Phụ đề ▾, Âm thanh ▾, Tốc độ ▾ (chữ là tốc độ đang dùng), Chụp khung hình, rồi vạch ngăn và nút pane bên phải.
-- Hàng không đủ chỗ cho chữ thì `icons::text_button_compact(.., true)`: chỉ icon (+ ▾), chữ thành tooltip. Không bỏ nút, không cho nút tràn sang menu.
+- Lệnh **dùng nhiều** đặt thẳng trên toolbar (app không tab: trên thanh tiêu đề), không giấu trong nút ⋯ (⋯ chỉ còn lệnh ít dùng): nút icon + chữ `icons::text_button`, có ▾ khi nút mở một menu (`Popup::menu(&resp)`; lúc menu mở nút có nền `subtle_selected`). Ví dụ trình phát video: Mở ▾; Phụ đề ▾, Âm thanh ▾, Tốc độ ▾ (chữ là tốc độ đang dùng), Chụp khung hình, rồi vạch ngăn và nút pane.
 - Hàng thứ hai (command bar) chỉ khi bố cục tham chiếu của app có (wgit theo OpenGit; hộp thoại tệp có hàng điều hướng + hàng lệnh như Explorer).
 
 ## Sidebar điều hướng — 240 px (160–400), `surface-window`
